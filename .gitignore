@@ -1,0 +1,11 @@
+# secrets: never commit these (put real values in Vercel -> Settings -> Environment Variables)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# tooling
+node_modules/
+.vercel/
+*.log
+.DS_Store

@@ -1,0 +1,28 @@
+# Moonlight Valley — security notes
+
+Scope audited: the whole repo (static game, `api/*` serverless functions, service worker, save import, cinema/co-op code). There is **no database, no user accounts, no payments, no uploads and no admin panel**, so SQL injection, auth/RBAC, payment and upload issues do not apply. The server makes **no outbound requests** (no SSRF surface).
+
+## Findings and fixes
+
+| # | Finding | Fix | Verified by |
+|---|---|---|---|
+| 1 | Imported save files could carry HTML in profile fields that was rendered with `innerHTML` (stored XSS, reproduced on the original code) | Validate/clean every profile on import and on load; escape ids in markup (`profile.js`) | `tools/test_security_xss.py` (original: 5 FAIL, fixed: all pass) |
+| 2 | Service worker would forward the Google Drive OAuth token to any base URL it was told about | Only `https://www.googleapis.com` (localhost only when the SW itself runs on localhost) (`cinema-sw.js`) | Drive suite 46/46 |
+| 3 | `/api/room` and `/api/auth` had no abuse limits, accepted any method/body size, leaked raw errors | Method + Origin checks, JSON-only, 2 KB body cap, strict input validation, per-IP and global rate limits, generic errors, `no-store`, no CORS headers (`api/_mv.js`, `room.js`, `auth.js`) | `tools/test_security_api.js` |
+| 4 | No security headers | `vercel.json`: CSP, HSTS, nosniff, frame-ancestors/X-Frame-Options, COOP, Referrer-Policy, Permissions-Policy | `tools/test_security_csp.py`, `MV_CSP=1 tools/test_hevc.py` |
+| 5 | Inline script in `index.html` blocked a strict CSP | Moved to `mv-env.js` | page boot test |
+| 6 | Dev/tooling files would be published | `.vercelignore`, `.gitignore` (secrets) | — |
+
+Ably tokens are issued for one channel only (`mv:<roomId>`) with publish/subscribe/presence; one room's invite cannot reach another room (no IDOR, tested).
+
+## Deploy checklist
+1. Env vars in Vercel: `ABLY_API_KEY`, `MV_ROOM_SECRET` (long random), optional `MV_ALLOWED_ORIGINS` (comma-separated extra origins).
+2. In Ably, restrict the key's capability to `publish, subscribe, presence` on `mv:*`. Rotate both secrets if they were ever committed or shared.
+3. The in-memory rate limiter is best effort (serverless instances don't share memory). Add a Vercel Firewall rate-limit rule on `/api/*` (e.g. 30 requests/min per IP) for a hard limit.
+4. After deploying, open the game, the cinema, co-op, YouTube, a Drive video and the Neo Geo cabinet and check the browser console for CSP messages.
+
+## Residual risks (not fixed)
+- **Invite code = credential.** Anyone with it can join that room for 12 h. The two-player limit is enforced client-side only.
+- **Neo Geo iframe** uses `sandbox="allow-scripts allow-same-origin"` and loads a third-party CDN (EmulatorJS); a compromised CDN could run script on the game origin. Not changed because it can't be tested here; self-hosting the emulator would remove this.
+- **Ably SDK 1.2.50** (2022) is old; update and re-test co-op.
+- The CSP allowances for YouTube, EmulatorJS, Google sign-in and Ably were written from the code and are **untested against the real services** (no network here). Check the console after deploy.

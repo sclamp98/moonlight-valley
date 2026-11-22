@@ -17,9 +17,18 @@ const Profiles = (() => {
   const safe = (s) => String(s).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 24) || "player";
   const fileName = (p) => `moonlight-valley-${safe(p.name)}-${p.id}.json`;
 
+  /* A profile record can come from outside (an imported save file, a file in the save folder, localStorage), so it is rebuilt field by field:
+     the id may only be letters / digits / _ / - (it ends up in HTML attributes, storage keys and file names), the name loses control characters and < >,
+     the gender is one of two words, the numbers are numbers. Anything else is dropped. */
+  const ID_OK = /^[A-Za-z0-9_-]{1,24}$/, num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  function cleanProfile(p) {
+    if (!p || typeof p !== "object" || typeof p.id !== "string" || !ID_OK.test(p.id)) return null;
+    return { id: p.id, name: (typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 14) : "") || "Farmer", gender: p.gender === "female" ? "female" : "male",
+      created: num(p.created, Date.now()), lastPlayed: Math.max(0, num(p.lastPlayed, 0)), day: Math.min(1e6, Math.max(0, num(p.day, 0) | 0)), coins: Math.min(1e12, Math.max(0, num(p.coins, 0) | 0)) };
+  }
   let list = [];
   try { list = JSON.parse(lsGet(INDEX) || "[]"); } catch (e) { list = []; }
-  if (!Array.isArray(list)) list = [];
+  list = Array.isArray(list) ? list.map(cleanProfile).filter(Boolean) : [];
   const persist = () => lsSet(INDEX, JSON.stringify(list));
   const find = (id) => list.find((p) => p.id === id);
 
@@ -63,12 +72,13 @@ const Profiles = (() => {
   }
   function importText(text) {
     let d; try { d = JSON.parse(text); } catch (e) { return null; }
-    if (!d || !d.profile || !d.profile.id) return null;
-    const pr = d.profile, have = find(pr.id), cur = have && lsGet(saveKey(pr.id));
+    if (!d || typeof d !== "object") return null;
+    const pr = cleanProfile(d.profile); if (!pr) return null;
+    const have = find(pr.id), cur = have && lsGet(saveKey(pr.id));
     let curT = 0; try { curT = cur ? JSON.parse(cur).savedAt || 0 : 0; } catch (e) { /* ignore */ }
     if (have && (d.savedAt || 0) <= curT) return have;
     lsSet(saveKey(pr.id), text);
-    const rec = { id: pr.id, name: pr.name, gender: pr.gender, created: pr.created || Date.now(), lastPlayed: d.savedAt || Date.now(), day: d.day | 0, coins: d.coins | 0 };
+    const rec = cleanProfile({ id: pr.id, name: pr.name, gender: pr.gender, created: pr.created, lastPlayed: num(d.savedAt, Date.now()), day: d.day, coins: d.coins });
     if (have) Object.assign(have, rec); else list.push(rec);
     persist(); return rec;
   }
@@ -206,8 +216,8 @@ const Boot = (() => {
   }
   function screenLoad(note) {
     el.removeEventListener("click", onClick);
-    const rows = Profiles.sorted().map((p) => `<div class="prow" data-id="${p.id}"><img src="${imgFor(p.gender)}" alt=""><div class="meta"><b>${esc(p.name)}</b><span>Day ${(p.day | 0) + 1} · ${p.coins | 0} coins · ${ago(p.lastPlayed)}</span></div>
-      <button class="tbtn" data-play="${p.id}" style="padding:6px 12px">Play</button><button class="x" data-del="${p.id}" title="Delete">🗑</button></div>`).join("");
+    const rows = Profiles.sorted().map((p) => `<div class="prow" data-id="${esc(p.id)}"><img src="${imgFor(p.gender)}" alt=""><div class="meta"><b>${esc(p.name)}</b><span>Day ${(p.day | 0) + 1} · ${p.coins | 0} coins · ${ago(p.lastPlayed)}</span></div>
+      <button class="tbtn" data-play="${esc(p.id)}" style="padding:6px 12px">Play</button><button class="x" data-del="${esc(p.id)}" title="Delete">🗑</button></div>`).join("");
     shell(`<div class="tcard"><h2>Saved players</h2>${note ? `<div class="tnote">${note}</div>` : ""}<div class="plist">${rows || `<div class="tnote">No saves yet.</div>`}</div>
       <button class="tbtn dim" id="back">Back</button></div>`);
     el.querySelector("#back").onclick = screenHome;

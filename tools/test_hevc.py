@@ -77,12 +77,39 @@ window.T = { self: self_, link, ui, session, C: CinemaCore };
 setInterval(() => ui.placeScreen(null, session.joined), 200);
 ui.open();
 </script>"""
+EXTRA = {}
+if os.environ.get("MV_CSP"):
+    # The test page's own inline <script>s would be (correctly) blocked by the production CSP: serve them as same-origin files.
+    def _ext(m):
+        n = "/__inline%d.js" % len(EXTRA); EXTRA[n] = m.group(1); return '<script src="%s"></script>' % n
+    PAGE = re.sub(r"<script>(.*?)</script>", _ext, PAGE, flags=re.S)
 
+
+
+if os.environ.get("MV_CSP"):
+    # Playwright's wait_for_function evaluates a string inside the page, which the CSP (correctly) forbids;
+    # poll through the DevTools protocol instead so the page's policy stays fully in force.
+    from playwright.sync_api import Page as _Page
+    def _wf(self, expression, arg=None, timeout=30000, **k):
+        import time as _t; end = _t.time() + timeout / 1000
+        while _t.time() < end:
+            v = self.evaluate(expression)
+            if v: return v
+            self.wait_for_timeout(100)
+        raise TimeoutError("wait_for_function: " + str(expression)[:80])
+    _Page.wait_for_function = _wf
+CSP_HEADERS = {}
+if os.environ.get("MV_CSP"):
+    _vj = json.load(open(os.path.join(ROOT, "vercel.json")))
+    CSP_HEADERS = {h["key"]: h["value"] for h in _vj["headers"][0]["headers"]}
+    # test-only: the stand-in Drive server lives on 127.0.0.1 (production talks to https://www.googleapis.com, which the policy already allows)
+    CSP_HEADERS["Content-Security-Policy"] = CSP_HEADERS["Content-Security-Policy"].replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:*")
 
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def log_message(s, *a): pass
     def end_headers(s):
+        for k, v in CSP_HEADERS.items(): s.send_header(k, v)                  # MV_CSP=1: serve with the production security headers from vercel.json
         s.send_header("Cache-Control", "no-store"); s.send_header("Access-Control-Allow-Origin", "*")
         s.send_header("Access-Control-Allow-Headers", "authorization, range, content-type"); s.send_header("Access-Control-Expose-Headers", "content-range, content-length, accept-ranges"); super().end_headers()
     def do_OPTIONS(s): s.send_response(204); s.end_headers()
@@ -118,6 +145,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if m: return s._drive(m.group(1), q)
         if p == "/cinema-sw.js": d = SW.encode(); t = "application/javascript"
         elif p == "/__t.html": d = PAGE.encode(); t = "text/html"
+        elif p in EXTRA: d = EXTRA[p].encode(); t = "application/javascript"
         elif p.startswith("/__clips/"): fp = os.path.join(TMP, "clips", os.path.basename(p)); d = open(fp, "rb").read() if os.path.exists(fp) else None; t = "application/octet-stream"
         else: return super().do_GET()
         if d is None: s.send_response(404); s.end_headers(); return
@@ -347,6 +375,7 @@ def two_players(b):
     B.evaluate("T.session.join()"); secs, bs = wait_ready(B); B.wait_for_timeout(2500); a, bb = snap(A), snap(B)
     ok(not bb["paused"] and abs(a["t"] - bb["t"]) < 2.0, "a partner who finishes converting later joins at the shared position", f'{a["t"]} vs {bb["t"]}')
     bad = [l for p in (A, B) for l in p.logs if l.startswith("PAGEERR")]; ok(not bad, "no JavaScript errors on either page", bad[:2])
+    csp = [l for p in (A, B) for l in p.logs if "Content Security Policy" in l or "Content-Security-Policy" in l]; ok(not csp, "no Content-Security-Policy violations" + (" (production headers ON)" if CSP_HEADERS else " (headers off: run with MV_CSP=1)"), csp[:2])
     A.close(); B.close()
 
 

@@ -7,11 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Moonlight Valley">
   <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png">
-  <script>
-    /* touch device? (?mobile=1 / ?mobile=0 forces it, for testing).  Read by mobile.js and hall.js. */
-    (function () { var q = location.search, m = window.matchMedia;
-      window.MV_MOBILE = /[?&]mobile=1/.test(q) ? true : /[?&]mobile=0/.test(q) ? false : !!(m && m("(pointer: coarse)").matches && !(m("(any-pointer: fine)").matches && m("(hover: hover)").matches)); })();
-  </script>
+  <script src="mv-env.js"></script>
   <title>Moonlight Valley</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hud.css">

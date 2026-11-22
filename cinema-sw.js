@@ -9,7 +9,7 @@
    requests, so seeking works) this worker forwards exactly that request to the Drive API with the token and hands the
    bytes back.
 
-   It does nothing else: it only serves ids the page registered, only talks to the base the page registered (https, or
+   It does nothing else: it only serves ids the page registered, only talks to the base the page registered (https://www.googleapis.com, or
    http on localhost for tests), keeps the token in memory only (never stored), and never contacts any other site.
    It does not bypass anything: if the signed-in Google account may not read the file, Drive refuses and so do we.
    ========================================================== */
@@ -17,7 +17,9 @@ const files = new Map();                       // fileId -> { base, token, size,
 const waiters = new Map();                     // fileId -> [resolve]   (page asked to re-register after this worker was restarted)
 const PREFIX = "__cinema_drive/";
 const ID_RE = /^[A-Za-z0-9_-]{15,100}$/;
-const baseOk = (b) => { try { const u = new URL(b); return u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")); } catch (e) { return false; } };
+// The access token is only ever sent to Google's Drive API. (http://localhost / 127.0.0.1 is accepted only when the game itself is being served from there, for tests.)
+const LOCAL = (h) => h === "localhost" || h === "127.0.0.1";
+const baseOk = (b) => { try { const u = new URL(b); return (u.protocol === "https:" && u.hostname === "www.googleapis.com" && !u.port) || (u.protocol === "http:" && LOCAL(u.hostname) && LOCAL(self.location.hostname)); } catch (e) { return false; } };
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

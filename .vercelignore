@@ -1,0 +1,8 @@
+# files that are in the repo but must not be published on the website
+tools/
+patches/
+screenshots/
+shots/
+*.md
+.env
+.env.*
