@@ -51,7 +51,7 @@ const HallKit = (() => {
       for (const b of def.blocks || []) box(b[0], b[1], b[2], b[3]);
       this.solids = solids;
       this.things = []; this.spots = []; this.lights = (def.lights || []).map((l) => ({ x: l.x * S, y: l.y * S, r: l.r, c: l.c, flick: l.flick }));
-      this.flats = []; this.walls = []; this.anims = [];
+      this.flats = []; this.walls = []; this.anims = []; this.seats = [];
       for (const d of def.items) this.add(d);
       for (const s of def.spots || []) this.spots.push(new Spot(s));
       if (def.bed) this.setupBed(def.bed);
@@ -61,13 +61,19 @@ const HallKit = (() => {
       const m = dim(d.n), w = m.w, h = m.h, x = d.x, y = d.y != null ? d.y : d.bottom - h, bottom = y + h;
       const draw = (ctx, cam) => this.sprite(ctx, cam, d, x, y);
       if (d.flat) { this.flats.push({ draw }); return; }
+      // seats: d.seat = x offsets (art px) of each place to sit, d.hip = where the sitter's hips are (art px below the sprite top)
+      for (const dx of d.seat || []) {
+        const id = this.seats.length;
+        this.seats.push({ id, cx: (x + dx) * S, hipY: (y + d.hip) * S, bottom, front: bottom * S + 6 });
+        this.spots.push(new Spot({ x: x + dx - 12, y: d.back ? y - 2 : bottom + 1, w: 24, h: 13, act: "sit", slot: id, label: "Seat", prompt: "Sit down" }));   // d.back: the front is hidden behind a table, so you step up to it from behind
+      }
       if (d.wall) { this.walls.push({ draw }); return; }
       if (!d.nocol) {
         const c = d.col || (h >= 40 ? [3, Math.round(h * 0.56), w - 6, Math.round(h * 0.44) - 1] : [1, Math.round(h * 0.4), w - 2, Math.round(h * 0.6) - 1]);
         this.solids.push({ x: (x + c[0]) * S, y: (y + c[1]) * S, w: c[2] * S, h: c[3] * S });
         if (d.act) this.spots.push(new Spot({ x: x + c[0] + c[2] / 2 - 12, y: y + c[1] + c[3] - 2, w: 24, h: 13, act: d.act, label: d.label, prompt: d.prompt || "Look", say: d.say }));
       }
-      this.things.push({ y: d.sortY != null ? d.sortY : bottom, draw });
+      this.things.push({ y: (d.sortY != null ? d.sortY : bottom) * S, draw });
     }
     sprite(ctx, cam, d, x, y) {
       const a = d.anim, im = img[(a ? "a_" : "") + d.n]; if (!ok(im)) return;
@@ -94,10 +100,17 @@ const HallKit = (() => {
       for (const w of this.walls) w.draw(ctx, cam);
       for (const f of this.flats) f.draw(ctx, cam);
       const list = this.things.slice(), p = game.player;
-      if (!game.lying && !game.tm) list.push({ y: p.y + p.h, draw: (c, cm) => p.draw(c, cm) });
+      const mine = game.seated && this.seats[game.seated.i];
+      if (!game.lying && !game.tm) list.push(mine ? { y: mine.bottom * S + 1, draw: (c, cm) => this.drawSeated(c, cm, p, mine) } : { y: p.y + p.h, draw: (c, cm) => p.draw(c, cm) });
+      const cr = typeof Cinema !== "undefined" ? Cinema.remote : null, theirs = cr && cr.sa > 0 && cr.where === (this.isGaming ? "gaming" : "home") && this.seats[cr.sa - 1];
+      if (theirs) list.push({ y: theirs.bottom * S + 1, draw: (c, cm) => { cr._tmOwn = true; try { this.drawSeated(c, cm, cr, theirs); } finally { cr._tmOwn = false; } } });
       list.sort((a, b) => a.y - b.y);
       for (const d of list) d.draw(ctx, cam);
       if (game.nearestIn) { const r = game.nearestIn; ctx.strokeStyle = "rgba(255,246,194,.8)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeRect(r.x - cam.x, r.y - cam.y, r.w, r.h); ctx.setLineDash([]); }
+    }
+    drawSeated(ctx, cam, who, st) {                                 // the farmer from the hips up, in front of the backrest, behind the seat cushion
+      ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, st.hipY - cam.y + 1e5); ctx.clip();
+      try { who.draw(ctx, cam); } finally { ctx.restore(); }
     }
     /* the double bed (Main Hall only): same contract as the old house bed -> room.bed.sleepers / pillowXY / standPos / drawBed */
     setupBed(b) {
@@ -105,7 +118,7 @@ const HallKit = (() => {
       this.bed = { sleepers: [null, null] };
       this.solids.push({ x: (b.x + 1) * S, y: (y + 8) * S, w: (m.w - 2) * S, h: (m.h - 9) * S });
       this.pillows = [[b.x + 13, y + 17], [b.x + 36, y + 17]];
-      this.things.push({ y: b.bottom, draw: (ctx, cam) => this.drawBed(ctx, cam) });
+      this.things.push({ y: b.bottom * S, draw: (ctx, cam) => this.drawBed(ctx, cam) });
       this.pillows.forEach((p, i) => this.spots.push(new Spot({ x: p[0] - 9, y: b.bottom + 1, w: 18, h: 14, act: "bed", slot: i, label: "Double bed", prompt: "Lie down" })));
       // the foot strip is the only place the prompt used to appear (hidden under the HUD, behind the nightstand) - walking up to the bed from the side found nothing
       this.spots.push(new Spot({ x: b.x - 20, y: b.bottom - 34, w: 20, h: 30, act: "bed", slot: 0, label: "Double bed", prompt: "Lie down" }));
@@ -161,7 +174,7 @@ const HallKit = (() => {
       flatOf("stairs_down", 16, 80),
       it("piano", 70, 100, { col: [1, 22, 61, 22], act: "piano", label: "Piano", prompt: "Play a tune", say: "You plink out a few notes. Lovely." }),
       wallOf("window_yellow", 79, 14),
-      it("stool_red", 89, 124, { col: [3, 8, 19, 10] }),
+      it("stool_red", 89, 124, { col: [3, 8, 19, 10], seat: [12], hip: 5 }),
       it("tv_console", 140, 98, { anim: true, n: "tv_news", col: [1, 28, 63, 22], act: "tv", label: "Television", prompt: "Watch TV", say: "The evening news is on. Nothing about the farm, thankfully." }),
       wallOf("clock", 161, 20),
       it("fireplace", 212, 98, { anim: true, col: [0, 22, 55, 25], act: "fire", label: "Fireplace", prompt: "Warm your hands", say: "A cosy, crackling fire." }),
@@ -171,14 +184,14 @@ const HallKit = (() => {
       // --- living corner ---
       flatOf("rug_red", 136, 120),
       it("coffee_table", 151, 162, { col: [2, 12, 46, 16] }),
-      it("armchair_a", 94, 172, { col: [3, 22, 29, 21] }),
-      it("armchair_b", 227, 172, { col: [3, 22, 29, 21] }),
-      it("sofa_teal", 145, 212, { col: [2, 14, 57, 22] }),
+      it("armchair_a", 94, 172, { col: [3, 22, 29, 21], seat: [17], hip: 26 }),
+      it("armchair_b", 227, 172, { col: [3, 22, 29, 21], seat: [17], hip: 26 }),
+      it("sofa_teal", 145, 212, { col: [2, 14, 57, 22], seat: [17, 44], hip: 20 }),
       it("side_table", 262, 176, { col: [3, 16, 21, 14] }),
       // --- left side: music corner + dining table ---
       it("guitar", 22, 164, { col: [3, 28, 15, 14] }),
       it("dining_table", 22, 246, { col: [2, 22, 95, 18], act: "eat", label: "Dining table", prompt: "Eat a meal" }),
-      it("chair_dn", 38, 220, { col: [3, 14, 17, 14] }), it("chair_dn2", 82, 220, { col: [3, 14, 17, 14] }),
+      it("chair_dn", 38, 220, { col: [3, 14, 17, 14], seat: [11], hip: 17, back: true }), it("chair_dn2", 82, 220, { col: [3, 14, 17, 14], seat: [11], hip: 17, back: true }),
       // --- right side ---
       it("nightstand", 252, 250, { col: [2, 16, 21, 17] }),
       it("plant_big", 208, 254, { col: [10, 38, 14, 16] }),
@@ -207,7 +220,7 @@ const HallKit = (() => {
       it("pc_tower_a", 92, 100, { anim: true, col: [1, 12, 16, 13] }),
       it("speaker", 113, 100, { col: [2, 24, 17, 16] }),
       it("tv_night", 140, 100, { anim: true, col: [1, 28, 63, 22], act: "tv", label: "Big TV", prompt: "Look", say: "The big screen is showing a game demo on loop." }),
-      it("console_white", 211, 96, { col: [1, 4, 20, 7], nocol: true }),
+      it("console_white", 211, 96, { col: [1, 4, 20, 7] }),
       it("arcade_blue", 240, 100, { anim: true, col: [2, 30, 27, 27], act: "arcade1", label: "Arcade cabinet", prompt: "Play Arcade" }),
       it("arcade_red", 274, 100, { anim: true, col: [2, 30, 27, 27], act: "arcade2", label: "Neo Geo cabinet", prompt: "Play Arcade" }),
       it("server", 310, 100, { anim: true, col: [2, 28, 25, 25] }),
@@ -216,14 +229,13 @@ const HallKit = (() => {
       wallOf("trophies", 156, 24), wallOf("neon_bolt", 259, 16, { anim: true }), wallOf("ac_a", 346, 22, { anim: true }),
       // --- centre: rug + bean bags + controller ---
       flatOf("rug_teal", 168, 130), flatOf("gamepad", 198, 150),
-      it("chair_gaming", 62, 132, { col: [3, 20, 19, 14] }),
+      it("chair_gaming", 62, 132, { col: [3, 20, 19, 14], seat: [12], hip: 24 }),
       it("foosball", 40, 182, { col: [2, 22, 41, 21], act: "foosball", label: "Foosball table", prompt: "Play foosball", say: "You spin the rods for a while. Goal!" }),
-      it("beanbag_red", 150, 180, { col: [2, 8, 28, 16] }), it("beanbag_green", 230, 180, { col: [2, 8, 28, 16] }),
-      it("robot_vac", 288, 168, { anim: true, nocol: true }),
-      it("purifier", 358, 190, { anim: true, col: [2, 24, 25, 20] }),
+      it("beanbag_red", 150, 180, { col: [2, 8, 28, 16], seat: [16], hip: 11 }), it("beanbag_green", 230, 180, { col: [2, 8, 28, 16], seat: [16], hip: 11 }),
+      it("robot_vac", 288, 168, { anim: true, col: [1, 6, 20, 8] }),
       // --- lower half ---
       flatOf("rug_blue", 312, 204),
-      it("sofa_navy", 170, 232, { col: [2, 14, 57, 22] }),
+      it("sofa_navy", 170, 232, { col: [2, 14, 57, 22], seat: [17, 44], hip: 20 }),
       it("ping_pong", 244, 252, { col: [1, 20, 67, 27], act: "pong", label: "Ping-pong table", prompt: "Play ping-pong", say: "Ping... pong... ping... pong." }),
       it("pool_table", 318, 250, { col: [1, 18, 71, 29], act: "pool", label: "8-ball pool table", prompt: "Play pool", say: "You line up the 8-ball. Corner pocket... almost!" }),
       // --- bottom row ---
@@ -328,6 +340,7 @@ const HallKit = (() => {
       case "mainhall": game.leaveGaming(); return;
       case "arcade2": if (typeof NeoGeo !== "undefined") NeoGeo.open(game); return;                  // cinema/neogeo.js: Neo Geo game picker + emulator hand-off
       case "arcade1": if (typeof Arcade !== "undefined") Arcade.open(game); return;      // cinema/arcade.js: Whack-a-Mole, Memory Lights, How Fast?
+      case "sit": game.sitHall(spot.slot); return;
       case "treadmill": if (game.inside.treadmill) game.inside.treadmill.mount(game); return;
       case "door": case "stairs": case "eat": case "bed": return HomeKit.act(game, spot);
       default: say(spot.say || "Cosy.");
@@ -346,26 +359,42 @@ const HallKit = (() => {
     const cin = cinema(); if (!cin || cin._tmHooked || !cin.sendPos || !cin.onPos) return; cin._tmHooked = true;
     const sp = cin.sendPos, op = cin.onPos;
     cin.sendPos = function (force) {
-      const g = window.game, l = this.link, st = g && g.tm ? (g.tm.run ? 2 : 1) : 0;
-      if (!l || !st || typeof l.send !== "function") return sp.call(this, force);
-      const os = l.send; l.send = function (t, m, ...rest) { if (t === "pos" && m && m.w !== "out") m.tm = st; return os.call(this, t, m, ...rest); };
+      const g = window.game, l = this.link, st = g && g.tm ? (g.tm.run ? 2 : 1) : 0, sa = g && g.seated ? g.seated.i + 1 : 0;
+      if (!l || !(st || sa) || typeof l.send !== "function") return sp.call(this, force);
+      const os = l.send; l.send = function (t, m, ...rest) { if (t === "pos" && m && m.w !== "out") { if (st) m.tm = st; if (sa) m.sa = sa; } return os.call(this, t, m, ...rest); };
       try { return sp.call(this, force); } finally { l.send = os; }
     };
     cin.onPos = function (m) {
       const res = op.call(this, m), r = this.remote;
       if (r) {
         r.tm = m && m.w !== "out" && (m.tm === 1 || m.tm === 2) ? m.tm : 0;
-        if (!r._tmPatched) { r._tmPatched = true; const d = r.draw; r.draw = function (c, cm) { if (this.tm > 0 && !this._tmOwn) return; return d.call(this, c, cm); }; }
+        r.sa = m && m.w !== "out" && Number.isInteger(m.sa) && m.sa > 0 && m.sa < 64 ? m.sa : 0;     // which seat the partner is in (index + 1)
+        if (!r._tmPatched) { r._tmPatched = true; const d = r.draw; r.draw = function (c, cm) { if ((this.tm > 0 || this.sa > 0) && !this._tmOwn) return; return d.call(this, c, cm); }; }
       }
       return res;
     };
     const up = Game.prototype.update;
-    Game.prototype.update = function (dt) { if (this.tm) for (const k of ["k", "h", "u", "g", "j"]) this.input.pressed.delete(k); return up.call(this, dt); };
+    Game.prototype.update = function (dt) { if (this.tm || this.seated) for (const k of ["k", "h", "u", "g", "j"]) this.input.pressed.delete(k); return up.call(this, dt); };
   };
   wrap("update", function (o, dt) { hookCoop(); return o.call(this, dt); });
   HomeKit.Room = MainHall;                                       // cinema/room.js patches HomeKit.Room.prototype.draw (partner + emotes) — now the hall's
   Object.assign(Game.prototype, {
     enterGaming() { if (this.fade || this.lying) return; this.closeAllPanels(); this.fade = { phase: "out", t: 0, door: "gaming" }; },
+    sitHall(i) {
+      const room = this.inside, st = room && room.seats && room.seats[i], p = this.player;
+      if (!st || this.fade || this.lying || this.tm || this.seated) return;
+      const r = typeof Cinema !== "undefined" ? Cinema.remote : null;
+      if (r && r.seen && r.sa === i + 1 && r.where === (room.isGaming ? "gaming" : "home")) { this.showMessage("Your partner is sitting there.", 1600); return; }
+      this.seated = { i };
+      p.x = st.cx - p.w / 2; p.y = st.hipY + CONFIG.SPRITE_H.player * 0.44 - p.h; p.dirKey = "down"; p.moving = false; p.walkDist = 0; p.face = { x: 0, y: 1 };
+      this.nearestIn = null; if (r && Cinema.sendPos) Cinema.sendPos(true);
+    },
+    standHall() {
+      const s = this.seated, room = this.inside; if (!s) return; this.seated = null;
+      const st = room && room.seats && room.seats[s.i], p = this.player;
+      if (st) { p.x = st.cx - p.w / 2; p.y = st.front; p.dirKey = "down"; for (let k = 0; k < 20 && room.solids.some((q) => p.overlaps(q)); k++) p.y += 3; }
+      p.moving = false; if (typeof Cinema !== "undefined" && Cinema.sendPos) Cinema.sendPos(true);
+    },
     leaveGaming() { if (this.fade) return; this.fade = { phase: "out", t: 0, door: "gamingBack" }; },
     updateHallRoom(dt) {
       const p = this.player, room = this.inside, inp = this.input;
@@ -373,6 +402,13 @@ const HallKit = (() => {
         const a = inp.axis();
         if (a.x || a.y) this.getUp(); else if (inp.wasPressed("e")) this.sleep();
         this.nearestIn = null; this.ui.setHint(this.lying ? "Press E — sleep until morning" : "");
+      } else if (this.seated && room.seats && room.seats[this.seated.i]) {
+        p.hurtTimer = 0; p.attackTimer = 0; this.nearestIn = null;
+        const a = inp.axis(), st = room.seats[this.seated.i], r = typeof Cinema !== "undefined" ? Cinema.remote : null;
+        p.x = st.cx - p.w / 2; p.y = st.hipY + CONFIG.SPRITE_H.player * 0.44 - p.h; p.dirKey = "down"; p.moving = false; p.walkDist = 0;
+        if (a.x || a.y || inp.wasPressed("escape")) this.standHall();
+        else if (r && r.seen && r.sa === this.seated.i + 1 && r.where === (room.isGaming ? "gaming" : "home") && (Cinema.self.name || "") > (r.label || "")) { this.standHall(); this.showMessage("Your partner sat down first.", 1600); }
+        this.ui.setHint(this.seated ? "Move to stand up" : "");
       } else if (this.tm && room.treadmill) {
         p.hurtTimer = 0; p.attackTimer = 0; this.nearestIn = null;
         room.treadmill.drive(this, dt, inp);                     // pinned on the machine: stand / run / step off
@@ -404,13 +440,14 @@ const HallKit = (() => {
     },
   });
   wrap("updateInside", function (o, dt) {
-    if (this.tm && !(this.inside && this.inside.isGaming)) this.tm = null;       // never stay "on the treadmill" after leaving the Gaming Room by any route
+    if (this.tm && !(this.inside && this.inside.isGaming)) this.tm = null;
+    if (this.seated && !(this.inside && this.inside.isHall)) this.seated = null;       // never stay "on the treadmill" after leaving the Gaming Room by any route
     return this.inside && this.inside.isHall ? this.updateHallRoom(dt) : o.call(this, dt);
   });
   wrap("bedPress", function (o, slot) { if (this.fade) return; return o.call(this, slot); });   // no re-triggering while the night / morning fade is running
   wrap("renderInside", function (o) { return this.inside && this.inside.isHall ? this.renderHallRoom() : o.call(this); });
   wrap("passDoor", function (o, dir) {
-    const p = this.player; this.tm = null;
+    const p = this.player; this.tm = null; this.seated = null;
     if (dir === "in") {
       if (!(this.homeRoom && this.homeRoom.isMainHall)) this.homeRoom = new MainHall();
       const r = o.call(this, dir), e = this.homeRoom.entryPos();
@@ -433,7 +470,7 @@ const HallKit = (() => {
     return o.call(this, dir);
   });
   wrap("doSleep", function (o, passedOut) {                       // dozing off in the Gaming Room: wake up in the hall's bed like anywhere else in the house
-    this.tm = null;
+    this.tm = null; this.seated = null;
     if (this.inside && this.inside.isGaming) {
       this.inside = this.homeRoom; const p = this.player, e = this.homeRoom.returnFromGaming(); p.x = e.x; p.y = e.y;
     }
