@@ -188,7 +188,6 @@ const HomeKit = (() => {
     stairs: "Stairs down to the cellar. The door is stuck... maybe next season.",
     shelf: "Jars, bowls and a few dusty pots. Nothing you need today.",
     books: "Farming almanacs and a half-read adventure novel.",
-    wardrobe: "Your spare overalls. Same as the ones you're wearing.",
     potions: "Red for health, green for luck, yellow for... you forgot.",
     desk: "Seed catalogues and a list of chores. Most are crossed out.",
     weapons: "Your old training swords hang here. The village is safe for now.",
@@ -200,6 +199,7 @@ const HomeKit = (() => {
       case "kitchen": game.toggleCooking(); break;
       case "eat": game.eatMeal(); break;
       case "bed": game.bedPress(spot.slot); break;
+      case "wardrobe": game.openWardrobeUI(); break;
       default: say(SAY[spot.act] || "Cosy.");
     }
   }

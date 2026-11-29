@@ -186,6 +186,9 @@ const CinemaCore = (() => {
     }
     out.g = o.g === "female" ? "female" : "male";
     out.nm = typeof o.nm === "string" ? o.nm.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24) || "Partner" : "Partner";
+    // Clothing sync: only the outfit IDENTIFIER crosses the wire (never sprite art), and it's
+    // validated as a plain lowercase id before anything touches it, same as every other field here.
+    out.ot = typeof o.ot === "string" && /^[a-z0-9_]{1,32}$/.test(o.ot) ? o.ot : null;
     return out;
   }
 

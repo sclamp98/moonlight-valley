@@ -287,6 +287,35 @@ html, body {
 #shop-buy-list, #shop-sell-list, #travel-list { display: flex; flex-direction: column; gap: 6px; min-width: 300px; }
 .cook-empty { font-size: 13px; color: var(--moon-dim); padding: 6px 2px; }
 
+/* ---- Clothing Shop + Wardrobe ---- */
+#clothing-list, #wardrobe-list { display: flex; flex-direction: column; gap: 8px; min-width: 300px; }
+.cloth-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(243, 236, 200, 0.06);
+}
+.outfit-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 6px;
+}
+.cloth-default-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.cloth-name { color: var(--moon); font-size: 14px; }
+.cloth-price { color: var(--moon-dim); font-size: 12px; white-space: nowrap; }
+.cloth-tag { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+
 /* NPC dialogue box (bottom centre) */
 #dialog {
   position: fixed;

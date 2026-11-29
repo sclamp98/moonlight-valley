@@ -200,6 +200,10 @@ const Cinema = (() => {
       let r = this.remote;
       if (!r || r.gender !== p.g) { r = this.remote = RemotePlayer.make(p.g, p.nm); }
       r.label = p.nm;
+      // Clothing: only the identifier is ever synced (never sprite art), and it's re-validated here
+      // against this gender's own OUTFITS before being applied, so a partner on the other gender's
+      // outfit list (or a stale/garbled id) can never make the remote draw the wrong art.
+      r.outfit = (typeof OUTFITS !== "undefined" && OUTFITS[p.ot] && OUTFITS[p.ot].gender === p.g) ? p.ot : null;
       if (r.where !== p.w) { r.where = p.w; r.seen = false; this.ui.refreshBadge(); }
       if (p.w !== "out") r.setTarget(p);
     },
@@ -207,8 +211,8 @@ const Cinema = (() => {
       const g = window.game; if (!g || !this.link || !this.link.open) return;
       const now = performance.now(), w = this.where(g), gap = w === "out" ? 1000 : 90;
       if (!force && now - this._posAt < gap) return; this._posAt = now;
-      const p = g.player;
-      this.link.send("pos", w === "out" ? { w, g: self.gender, nm: self.name } : { w, x: Math.round(p.x), y: Math.round(p.y), d: p.dirKey, mv: !!p.moving, st: g.sitting ? g.sitting.slot : -1, g: self.gender, nm: self.name });
+      const p = g.player, ot = p.outfit || null;
+      this.link.send("pos", w === "out" ? { w, g: self.gender, nm: self.name, ot } : { w, x: Math.round(p.x), y: Math.round(p.y), d: p.dirKey, mv: !!p.moving, st: g.sitting ? g.sitting.slot : -1, g: self.gender, nm: self.name, ot });
     },
     afterUpdate(game, dt) {
       const inCin = !!(game.inside && game.inside.isCinema);

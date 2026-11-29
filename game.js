@@ -361,6 +361,29 @@ const MALE_WEAPON_ANIM = {
 // which clip each weapon uses (weapons not listed keep the original swing / overlay)
 const WEAPON_CLIP = { sword: "sword", steel_sword: "sword", bow: "bow", crossbow: "crossbow", pistol: "pistol" };
 
+// Clothing: a per-frame colour overlay drawn on top of the body in the exact same draw() call,
+// so it always shares the body's position/scale/mirror and can never drift or float. Each outfit's
+// overlay art lives at assets/clothing/<id>/<same filename as the body frame>; frames the artwork
+// doesn't cover (the four named-weapon clips) simply have no overlay and show the bare body, which
+// is a deliberate, least-disruptive fallback rather than a bug - see tools/build_clothing.py.
+const OUTFITS = {
+  overalls_m: { id: "overalls_m", gender: "male", label: "Farmhand Overalls", price: 120, thumb: "assets/clothing/overalls_m/male_stand_down.png" },
+  sundress_f: { id: "sundress_f", gender: "female", label: "Meadow Sundress", price: 120, thumb: "assets/clothing/sundress_f/female_stand_down.png" },
+};
+const clothingOverlayCache = {}; // "outfitId/frame.png" -> Image (lazy-loaded, shared across all players wearing it)
+function clothingOverlayFor(outfitId, framePath) {
+  if (!outfitId) return null;
+  const key = `${outfitId}/${framePath}`;
+  let img = clothingOverlayCache[key];
+  if (img === undefined) {
+    img = new Image();
+    img.src = `assets/clothing/${outfitId}/${framePath.split("/").pop()}`;
+    img.onerror = () => { clothingOverlayCache[key] = null; }; // no art for this frame -> bare body, by design
+    clothingOverlayCache[key] = img;
+  }
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+
 // Every tool and weapon gets its own wind-up -> strike -> recovery timing (and, for the farming
 // tools, a dig/pour "hold" phase) so each one reads as *that* implement rather than a reskinned
 // generic poke. This table is the single source of truth: both the held-icon motion (drawSwing,
@@ -639,6 +662,7 @@ class Player extends Entity {
     this.swingMode = null;   // "chop" / "dig" / "pour" while a farming tool is in use — picks the body-lunge curve below
     this.eating = false;
     this.eatTimer = 0;
+    this.outfit = null;   // currently-equipped outfit id (OUTFITS key), or null for the bare default
   }
   // Ticks the eat-gesture timer only. Called unconditionally every frame
   // (even while a menu has frozen the rest of update()) so the little
@@ -747,10 +771,29 @@ class Player extends Entity {
     ctx.fill();
 
     const tint = this.hurtTimer > 0 && Math.floor(this.hurtTimer * 16) % 2 ? "rgba(255,80,80,0.55)" : null;
-    if (anim && anim.meta) { drawVid(ctx, anim.img, anim.meta, footX, footY + (anim.dy || 0), anim.mirror, tint); return; } // video-cut frame
-    if (anim) { drawSprite(ctx, anim.img, footX, footY + (anim.dy || 0), CONFIG.SPRITE_H.player, anim.mirror, tint); return; }
+    // Clothing overlay: looked up by the exact frame currently being drawn and painted in the same
+    // call, right after the body, so it always shares the body's position/scale/mirror and can never
+    // drift, float, or misalign — frames with no matching art (e.g. the named-weapon clips) simply
+    // draw nothing extra and show the bare body, by design.
+    if (anim && anim.meta) {
+      drawVid(ctx, anim.img, anim.meta, footX, footY + (anim.dy || 0), anim.mirror, tint);
+      const ov = clothingOverlayFor(this.outfit, anim.img.src);
+      if (ov) drawVid(ctx, ov, anim.meta, footX, footY + (anim.dy || 0), anim.mirror, null);
+      return;
+    } // video-cut frame
+    if (anim) {
+      drawSprite(ctx, anim.img, footX, footY + (anim.dy || 0), CONFIG.SPRITE_H.player, anim.mirror, tint);
+      const ov = clothingOverlayFor(this.outfit, anim.img.src);
+      if (ov) drawSprite(ctx, ov, footX, footY + (anim.dy || 0), CONFIG.SPRITE_H.player, anim.mirror, null);
+      return;
+    }
     const img = this.sprite.frame(this.dirKey, performance.now() / 1000);
-    if (img) { drawSprite(ctx, img, footX, footY - bob, CONFIG.SPRITE_H.player, false, tint); return; }
+    if (img) {
+      drawSprite(ctx, img, footX, footY - bob, CONFIG.SPRITE_H.player, false, tint);
+      const ov = clothingOverlayFor(this.outfit, img.src);
+      if (ov) drawSprite(ctx, ov, footX, footY - bob, CONFIG.SPRITE_H.player, false, null);
+      return;
+    }
 
     // Placeholder box shown until the sprite sheet finishes loading.
     const px = Math.round(this.x - camera.x), py = Math.round(this.y - camera.y);
@@ -1121,6 +1164,8 @@ class Game {
     this.cookBoxEl = document.getElementById("cook-box");
     this.shopBoxEl = document.getElementById("shop-box");
     this.travelBoxEl = document.getElementById("travel-box");
+    this.clothingBoxEl = document.getElementById("clothing-box");
+    this.wardrobeBoxEl = document.getElementById("wardrobe-box");
     this.coinsLabelEl = document.getElementById("inv-coins");
     this.hotbarEl = document.getElementById("hotbar");
     this.confirmEl = document.getElementById("confirm");
@@ -1148,8 +1193,10 @@ class Game {
     this.projectiles = []; this.swing = null; this.muzzle = null;
 
     FP.absTime = () => this.dayIndex * 24 + this.time;   // the farm's reset timers run on the game clock
-    const save = this.readSave();   // coins, inventory, way-points ... (page data is applied as pages get built)
+    this.clothing = {};          // outfit id -> true (owned); the default (bare) look is always available
+    const save = this.readSave();   // coins, inventory, way-points, clothing ... (page data is applied as pages get built)
     this.player = new Player(0, 0);
+    this.player.outfit = this.equippedOutfit || null;
     const startId = save && save.mapVersion >= 4 && WORLD.pages[save.page] ? save.page : "0,0";
     this.enterPage(startId);
     this.player.x = this.spawn.x; this.player.y = this.spawn.y;
@@ -1908,6 +1955,8 @@ class Game {
     this.overlayEl.hidden = true;
     this.invBoxEl.hidden = this.chestBoxEl.hidden = this.cookBoxEl.hidden = true;
     this.shopBoxEl.hidden = this.travelBoxEl.hidden = true;
+    if (this.clothingBoxEl) this.clothingBoxEl.hidden = true;
+    if (this.wardrobeBoxEl) this.wardrobeBoxEl.hidden = true;
     if (this.dialogEl) this.dialogEl.hidden = true;
     if (this.confirmEl) this.confirmEl.hidden = true;
     this.confirm = null;
@@ -1954,6 +2003,88 @@ class Game {
     this.overlayEl.hidden = false;
     this.travelBoxEl.hidden = false;
     this.renderTravel();
+  }
+  // Clothing Shop (in the market): buy outfits for this profile's own gender. Purchases are
+  // ownership, not equip — buying doesn't change what you're wearing, same as the general shop.
+  openClothingShopUI() {
+    if (!this.clothingBoxEl) return; // tolerate an older index.html without the panel markup
+    this.closeAllPanels();
+    this.uiMode = "clothing";
+    this.overlayEl.hidden = false;
+    this.clothingBoxEl.hidden = false;
+    this.renderClothingShop();
+  }
+  renderClothingShop() {
+    const listEl = this.clothingBoxEl.querySelector("#clothing-list");
+    const coinsEl = this.clothingBoxEl.querySelector("#clothing-coins");
+    if (coinsEl) coinsEl.textContent = `${this.coins}g`;
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    for (const outfit of Object.values(OUTFITS)) {
+      if (outfit.gender !== CONFIG.PLAYER_CHARACTER) continue; // this profile's shop only stocks its own gender's outfit
+      const owned = !!this.clothing[outfit.id];
+      const row = document.createElement("div");
+      row.className = "cloth-row";
+      row.innerHTML = `<img class="outfit-thumb" src="${outfit.thumb}" alt="">
+        <div class="cloth-info"><div class="cloth-name">${outfit.label}</div>
+        <div class="cloth-price">${owned ? "Owned" : outfit.price + "g"}</div></div>
+        <button class="cook-btn" ${owned ? "disabled" : ""}>${owned ? "Owned" : "Buy"}</button>`;
+      if (!owned) row.querySelector(".cook-btn").addEventListener("click", () => this.buyOutfit(outfit.id));
+      listEl.appendChild(row);
+    }
+  }
+  buyOutfit(id) {
+    const outfit = OUTFITS[id];
+    if (!outfit || outfit.gender !== CONFIG.PLAYER_CHARACTER || this.clothing[id] || this.coins < outfit.price) return;
+    this.coins -= outfit.price;
+    this.clothing[id] = true; // ownership only; equipping is a separate, explicit step in the wardrobe
+    this.saveGame(true);
+    this.renderClothingShop();
+    this.refreshPanels();
+    this.showMessage(`Bought ${outfit.label}`);
+  }
+  // Wardrobe (inside the house): preview/equip anything already owned, or switch back to the default
+  // bare look. Equipping is instant and free, and only ever touches this.player.outfit (never coins
+  // or ownership), so it can't duplicate a purchase or deduct coins by mistake.
+  openWardrobeUI() {
+    if (!this.wardrobeBoxEl) return; // tolerate an older index.html without the panel markup
+    this.closeAllPanels();
+    this.uiMode = "wardrobe";
+    this.overlayEl.hidden = false;
+    this.wardrobeBoxEl.hidden = false;
+    this.renderWardrobe();
+  }
+  renderWardrobe() {
+    const listEl = this.wardrobeBoxEl.querySelector("#wardrobe-list");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    const defRow = document.createElement("div");
+    defRow.className = "cloth-row";
+    const defEquipped = !this.player.outfit;
+    defRow.innerHTML = `<div class="outfit-thumb cloth-default-thumb"></div>
+      <div class="cloth-info"><div class="cloth-name">Default</div>
+      <div class="cloth-price">${defEquipped ? "Equipped" : "Always available"}</div></div>
+      <button class="cook-btn" ${defEquipped ? "disabled" : ""}>${defEquipped ? "Equipped" : "Equip"}</button>`;
+    if (!defEquipped) defRow.querySelector(".cook-btn").addEventListener("click", () => this.equipOutfit(null));
+    listEl.appendChild(defRow);
+    for (const outfit of Object.values(OUTFITS)) {
+      if (outfit.gender !== CONFIG.PLAYER_CHARACTER || !this.clothing[outfit.id]) continue;
+      const equipped = this.player.outfit === outfit.id;
+      const row = document.createElement("div");
+      row.className = "cloth-row";
+      row.innerHTML = `<img class="outfit-thumb" src="${outfit.thumb}" alt="">
+        <div class="cloth-info"><div class="cloth-name">${outfit.label}</div>
+        <div class="cloth-price">${equipped ? "Equipped" : "Owned"}</div></div>
+        <button class="cook-btn" ${equipped ? "disabled" : ""}>${equipped ? "Equipped" : "Equip"}</button>`;
+      if (!equipped) row.querySelector(".cook-btn").addEventListener("click", () => this.equipOutfit(outfit.id));
+      listEl.appendChild(row);
+    }
+  }
+  equipOutfit(id) {
+    if (id !== null && (!OUTFITS[id] || OUTFITS[id].gender !== CONFIG.PLAYER_CHARACTER || !this.clothing[id])) return;
+    this.player.outfit = id;
+    this.saveGame(true);
+    this.renderWardrobe();
   }
 
   // ---- Drag-and-drop + click-to-transfer + right-click-to-eat, delegated
@@ -2217,6 +2348,8 @@ class Game {
       playerX: (this.inside ? this.outPos : this.player).x, playerY: (this.inside ? this.outPos : this.player).y, playerHp: this.player.hp,
       inventory: this.inventory.slots,
       travel: this.travelUnlocked,
+      clothing: this.clothing,
+      outfit: this.player.outfit || null,
       waypoint: this.waypoint || null,
       pages,
     };
@@ -2249,6 +2382,14 @@ class Game {
       for (const id of ["axe", "hoe", "can"]) { const i = this.inventory.slots.findIndex((s) => s && s.id === id), j = ["axe", "hoe", "can"].indexOf(id); if (i > j) { const t = this.inventory.slots[j]; this.inventory.slots[j] = this.inventory.slots[i]; this.inventory.slots[i] = t; } }
     }
     this.travelUnlocked = data.travel && !Array.isArray(data.travel) ? data.travel : {};
+    // Clothing ownership/equip: validated against OUTFITS and the current character's gender so a
+    // corrupt save, a stale id, or (in co-op) a save written under a different gender setting can
+    // never equip art that doesn't match this profile's character.
+    this.clothing = {};
+    if (data.clothing && typeof data.clothing === "object" && !Array.isArray(data.clothing)) {
+      for (const id of Object.keys(data.clothing)) if (OUTFITS[id] && OUTFITS[id].gender === CONFIG.PLAYER_CHARACTER) this.clothing[id] = true;
+    }
+    this.equippedOutfit = typeof data.outfit === "string" && this.clothing[data.outfit] ? data.outfit : null;
     this.waypoint = data.waypoint && WORLD.pages[data.waypoint.page] ? data.waypoint : null;
     for (const id of data.visited || []) if (WORLD.pages[id]) this.visited[id] = true;
     if (data.mapVersion === 4) {

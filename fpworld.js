@@ -142,6 +142,7 @@ const WORLD = (() => {
     coop: { w: 44, door: 21, base: 41, wall: 18, wins: [[9, 25]] },
     shop: { w: 76, door: 53, base: 56, wall: 22, wins: [[24, 46]] },
     armory: { w: 76, door: 53, base: 56, wall: 22, wins: [[24, 46]] },
+    clothing: { w: 76, door: 53, base: 56, wall: 22, wins: [[24, 46]] },
     well: { w: 24, door: 12, base: 31, wall: 17, wins: [] },
   };
   function nameTag(ctx, text, x, y, alpha = 1) {
@@ -157,7 +158,7 @@ const WORLD = (() => {
     constructor({ kind, color, tx, base, label, lines = [], role = "house", prompt }) {
       const M = BLD[kind], x = tx * T, baseY = base * T, w = M.w * S;
       const wallH = (M.base - M.wall) * S;
-      super({ x: x + 6, y: baseY - wallH, w: w - 12, h: wallH, name: label, prompt: prompt || (role === "home" ? "Go to bed" : role === "shop" ? "Open shop" : role === "weapons" ? "Browse weapons" : "Knock"), solid: true });
+      super({ x: x + 6, y: baseY - wallH, w: w - 12, h: wallH, name: label, prompt: prompt || (role === "home" ? "Go to bed" : role === "shop" ? "Open shop" : role === "weapons" ? "Browse weapons" : role === "clothing" ? "Browse outfits" : "Knock"), solid: true });
       Object.assign(this, { kind, color, M, sx: x, baseY, label, lines, role, k: 0, sw: w });
       this.doorX = x + M.door * S;
       this.hl = { x: this.doorX - 30, y: baseY - 8, w: 60, h: 40 };
@@ -170,6 +171,7 @@ const WORLD = (() => {
       if (this.role === "home") { if (!game.canSleep) { game.notTiredMessage(); return; } game.askConfirm("Go to bed and end the day?", () => game.sleep()); return; }
       if (this.role === "weapons") { if (game.isNight) { game.ui.popup({ cx: this.doorX, y: this.baseY - 90 }, "The forge is cold. Back at dawn!"); return; } game.openShopUI("weapons"); return; }
       if (this.role === "shop") { if (game.isNight) { game.ui.popup({ cx: this.doorX, y: this.baseY - 90 }, "Closed for the night. Come back at dawn!"); return; } game.openShopUI(); return; }
+      if (this.role === "clothing") { if (game.isNight) { game.ui.popup({ cx: this.doorX, y: this.baseY - 90 }, "Closed for the night. Come back at dawn!"); return; } game.openClothingShopUI(); return; }
       if (this.role === "coop") { game.ui.popup({ cx: this.doorX, y: this.baseY - 90 }, "Cluck cluck... the hens are inside."); return; }
       const msg = this.lines.length ? this.lines[this.k++ % this.lines.length] : "Nobody answers.";
       game.ui.popup({ cx: this.doorX, y: this.baseY - 90 }, msg);
@@ -440,6 +442,7 @@ const WORLD = (() => {
         house: (color, tx, base, label, lines = [], role = "house") => { this.buildingSpecs.push({ kind: "house", color, tx, base, label, lines, role }); this.reserve(tx - 1, base - 5, tx + bw("house") + 1, base + 2); },
         shop: (tx, base, label) => { this.buildingSpecs.push({ kind: "shop", tx, base, label, role: "shop" }); this.reserve(tx - 1, base - 5, tx + bw("shop") + 1, base + 2); },
         armory: (tx, base, label) => { this.buildingSpecs.push({ kind: "armory", tx, base, label, role: "weapons" }); this.reserve(tx - 1, base - 5, tx + bw("armory") + 1, base + 2); },
+        clothingShop: (tx, base, label) => { this.buildingSpecs.push({ kind: "clothing", tx, base, label, role: "clothing" }); this.reserve(tx - 1, base - 5, tx + bw("clothing") + 1, base + 2); },
         barn: (tx, base, label, lines = []) => { this.buildingSpecs.push({ kind: "barn", tx, base, label, lines, role: "barn", prompt: "Look inside" }); this.reserve(tx - 1, base - 6, tx + bw("barn") + 1, base + 2); },
         coop: (tx, base, pen, hens = 3, variants = ["white", "white", "brown"]) => {
           this.buildingSpecs.push({ kind: "coop", tx, base, label: "Chicken Coop", role: "coop", prompt: "Peek inside" });
@@ -790,12 +793,14 @@ const WORLD = (() => {
       terrain: (t) => { t.blob(35, 27, 6, 5); t.rect(20, 23, 22, 26); },
       layout: (a) => {
         a.shop(18, 22, "Crossroads Trader");
+        a.clothingShop(30, 22, "Thimble & Thread");
         a.house("blue", 46, 22, "Roadside Inn", ["Snoring. Loudly.", "A sign: 'Rooms full - try the barn.'"]);
-        a.kitchen(31, 30.5); a.lantern(29.6, 25.3); a.lantern(40.4, 25.3); a.lantern(17.6, 22.6); a.planter(41, 24.4, 1);
+        a.kitchen(31, 30.5); a.lantern(29.6, 25.3); a.lantern(34.2, 22.4); a.lantern(40.4, 25.3); a.lantern(17.6, 22.6); a.planter(41, 24.4, 1);
         a.npc("teal", "Wanderer Mara", 39, 30, { radius: 80, lines: ["Four roads meet here. North is the farm, south the skeleton hollow.", "The trader pays well for tomatoes in summer."] });
         a.npc("dark", "Trader Pip", 20.5, 24.6, { behavior: "stand", lines: ["Seeds, supplies, the odd gem. Take a look!"] });
+        a.npc("violet", "Seamstress Tilly", 32.5, 24.6, { behavior: "stand", lines: ["Two outfits so far, dear - more on the way once the loom's fixed.", "Buy here, then try things on at your own wardrobe at home."] });
         a.chest(52, 38, "Cart Chest", [{ id: "bread", qty: 2 }, { id: "potion", qty: 1 }], 25);
-        a.sign(33.2, 25.3, "South Crossing - the trader buys what you grow.", 1);
+        a.sign(33.2, 25.3, "South Crossing - the trader buys what you grow, the seamstress dresses you for it.", 1);
         a.safe(24, 21, 44, 33);
       } },
 

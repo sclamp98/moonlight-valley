@@ -31,7 +31,7 @@ const FP = (() => {
   for (const v of ["bone", "violet", "ember"]) NAMES.push(`skel_${v}`);
   for (const v of ["white", "brown", "gold"]) NAMES.push(`chicken_${v}`);
   for (const sfx of ["warm", "snow"]) {
-    for (const k of ["house_red", "house_blue", "house_green", "house_plum", "barn", "coop", "shop", "armory", "well"]) NAMES.push(`bld_${k}_${sfx}`);
+    for (const k of ["house_red", "house_blue", "house_green", "house_plum", "barn", "coop", "shop", "armory", "clothing", "well"]) NAMES.push(`bld_${k}_${sfx}`);
     NAMES.push(`fence_h_${sfx}`, `fence_post_${sfx}`, `fence_v_${sfx}`);
   }
   NAMES.forEach(load);

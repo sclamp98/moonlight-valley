@@ -195,13 +195,18 @@ const HallKit = (() => {
       // --- right side ---
       it("nightstand", 252, 250, { col: [2, 16, 21, 17] }),
       it("plant_big", 208, 254, { col: [10, 38, 14, 16] }),
-      it("plant_fiddle", 128, 254, { col: [6, 38, 13, 14] }),
+      // nocol: drawn like any other piece of furniture, but with no collider of its own - the room's
+      // only floor lane past this row is narrow enough that a solid box here would wall off the
+      // dining table from the rest of the room, so (same spirit as the stairs/door/gaming trigger
+      // zones below, which also have no solid of their own) this is a look-but-walk-through spot.
+      it("wardrobe", 108, 254, { nocol: true }),
       flatOf("mat_home", 161, 241),
     ],
     spots: [
       { x: 14, y: 127, w: 42, h: 22, act: "stairs", label: "Cellar stairs", prompt: "Go down to the cellar" },
       { x: 160, y: 240, w: 32, h: 16, act: "door", label: "Front door", prompt: "Go outside" },
       { x: 304, y: 140, w: 32, h: 40, act: "gaming", label: "Gaming Room", prompt: "Enter Gaming Room" },
+      { x: 114, y: 252, w: 24, h: 13, act: "wardrobe", label: "Wardrobe", prompt: "Browse outfits" },
     ],
   };
 
@@ -343,6 +348,7 @@ const HallKit = (() => {
       case "sit": game.sitHall(spot.slot); return;
       case "treadmill": if (game.inside.treadmill) game.inside.treadmill.mount(game); return;
       case "door": case "stairs": case "eat": case "bed": return HomeKit.act(game, spot);
+      case "wardrobe": game.openWardrobeUI(); return;
       default: say(spot.say || "Cosy.");
     }
   }
