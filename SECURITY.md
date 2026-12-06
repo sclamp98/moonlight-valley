@@ -15,6 +15,23 @@ Scope audited: the whole repo (static game, `api/*` serverless functions, servic
 
 Ably tokens are issued for one channel only (`mv:<roomId>`) with publish/subscribe/presence; one room's invite cannot reach another room (no IDOR, tested).
 
+## Cinema Library (added)
+The Movie Library lets a player paste their own poster image URL, direct video link, and subtitle URL — by
+design there is no fixed list of "supported" hosts for any of those (a player's Drive-adjacent video might be
+hosted anywhere). `vercel.json`'s `img-src`, `media-src` and `connect-src` were widened from a fixed host list
+to any `https:` origin to allow this; plain `http:` stays blocked (the game is HTTPS-only), and `script-src`/
+`frame-src`/`object-src`/`frame-ancestors` are untouched — a pasted URL can only ever be fetched as image/video/
+subtitle data, never executed as script or framed in. This is a real, intentional loosening (not a mistake): it
+trades "we can't vouch for every poster/video/subtitle host" for the feature actually working for arbitrary
+links, the same trade the pre-existing Google Drive / YouTube / Ably allowances already made for those specific
+services. `tools/test_security_csp.py` was updated to match (its old "foreign-host image is blocked" negative
+control is now a plain-http negative control instead, since https images are allowed on purpose).
+No new secret or credential is introduced: Google Drive access for a Library entry still goes through the
+existing client-side OAuth token flow (`cinema/gdrive.js`), never a server; "Room Library" sync reuses the
+existing co-op link (Ably relay / direct WebRTC) exactly as cin:state/chat already do, with every incoming
+record re-validated (`CinemaCore.validateLibMovie`) and ownership checked against the real sender connection id,
+never a claimed field (`cinema/library.js`).
+
 ## Deploy checklist
 1. Env vars in Vercel: `ABLY_API_KEY`, `MV_ROOM_SECRET` (long random), optional `MV_ALLOWED_ORIGINS` (comma-separated extra origins).
 2. In Ably, restrict the key's capability to `publish, subscribe, presence` on `mv:*`. Rotate both secrets if they were ever committed or shared.

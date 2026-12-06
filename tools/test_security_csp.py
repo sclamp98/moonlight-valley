@@ -43,8 +43,16 @@ with sync_playwright() as p:
             pg.route("**/__evaltest.js", lambda r: r.fulfill(status=200, content_type="application/javascript", body="try { eval('window.__hit2 = 1'); } catch (e) { window.__hit2 = 0; }"))
             pg.evaluate("window.__hit2 = -1; const s2 = document.createElement('script'); s2.src = '/__evaltest.js'; document.body.appendChild(s2);"); pg.wait_for_timeout(500)
             ok(pg.evaluate("window.__hit2") == 0, "eval() from page script is blocked")
-            pg.evaluate("window.__hit3 = 0; const i = document.createElement('img'); i.src = 'https://evil.example/x.png'; document.body.appendChild(i);"); pg.wait_for_timeout(300)
-            ok(any("img-src" in x for x in pg.evaluate("window.__v")), "an image from a foreign host is blocked")
+            # img-src / media-src / connect-src now allow any https: host on purpose (the Cinema Library lets a
+            # player paste a poster image URL, a direct video link, or a subtitle URL on ANY host — there is no
+            # fixed list of "supported" poster/video/subtitle hosts to allow instead). Plain http: stays blocked
+            # (this game is HTTPS-only per SECURITY.md), which is still a real restriction to verify.
+            pg.evaluate("window.__hit3 = 0; const i = document.createElement('img'); i.src = 'http://evil.example/x.png'; document.body.appendChild(i);"); pg.wait_for_timeout(300)
+            ok(any("img-src" in x for x in pg.evaluate("window.__v")), "a plain-http (non-https) image is still blocked")
+            ok(pg.evaluate("Cinema.ensure(window.game); !!Cinema.library && !!Cinema.libraryUI") is True, "Cinema Library is wired up (Store + UI exist)")
+            pg.evaluate("window.__v = []; Cinema.libraryUI.openLib();"); pg.wait_for_timeout(300)
+            pg.evaluate("Cinema.libraryUI.close();")
+            ok(not pg.evaluate("window.__v"), "opening the Movie Library causes no CSP violations")
         pg.close()
     b.close()
 srv.shutdown(); print("ALL PASSED" if not fails else f"{len(fails)} FAILED: " + "; ".join(fails)); sys.exit(1 if fails else 0)

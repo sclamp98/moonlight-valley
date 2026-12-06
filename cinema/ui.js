@@ -137,6 +137,7 @@ const CinemaUI = (() => {
       this.getSession = getSession; this.getLink = getLink; this.onClosed = onClosed || (() => {}); this.where = where || (() => "");
       this.uiMsg = null;                                   // { text, kind } set by Load failures (unsupported link …)
       this.cinOpen = false; this.coopOpen = false; this.dragging = false; this._timer = null;
+      this.libOpen = false; this.onLibEscape = null;       // set by cinema/library_ui.js (LibraryUI), kept here only so the one window-level key guard below covers it too
       this._fsOn = false;                                  // our own last-known fullscreen state — see _kd / _onFsChange
 
       this.screen = el(`<div id="cin-screen" hidden><div class="cin-video"></div><div class="cin-wait" hidden></div></div>`);
@@ -219,7 +220,7 @@ const CinemaUI = (() => {
       // with bubble-phase listeners on each panel itself (below) — those run *after* the focused element's own
       // handler, once the event bubbles back out past the panel, so typing still works but never leaks out.
       this._kd = (e) => {
-        if (!this.cinOpen && !this.coopOpen && !this.chatOpen) return;
+        if (!this.cinOpen && !this.coopOpen && !this.chatOpen && !this.libOpen) return;
         if (e.key === "Escape") {
           e.preventDefault(); e.stopPropagation();
           // Fullscreen gets this Escape to itself, and nothing else happens in the same press. Relying on the
@@ -233,8 +234,10 @@ const CinemaUI = (() => {
           // queued task, so it hasn't reached us yet during this same keydown even if the browser already
           // left fullscreen — and _fsOn is still reliably "on" for this one press, so we stop at exiting and
           // never also close anything underneath. A later, separate Escape — once fullscreenchange has caught
-          // up and flipped _fsOn to false — is what then closes chat, then co-op, then the panel.
+          // up and flipped _fsOn to false — is what then closes chat, then the library (and its edit sheet,
+          // one layer at a time), then co-op, then the panel.
           if (this._fsOn) { this._exitFullscreen(); return; }
+          if (this.libOpen) { if (this.onLibEscape) this.onLibEscape(); return; }     // topmost overlay when open: library (and its own add/edit sheet) owns this Escape
           if (this.chatOpen) this.closeChat();
           else this.coopOpen ? this.closeCoop() : this.close();
         }
@@ -247,6 +250,7 @@ const CinemaUI = (() => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, tag = t && t.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
         const s = this.getSession(), i = s.info(), g = window.game;
+        if (this.libOpen) return;                           // the library (full-screen overlay) owns the keyboard while it's open
         if (!(i.active && i.joined && (this.cinOpen || this._fsOn || (g && g.sitting)))) return;
         e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
         if (k === " ") { if (e.repeat) return; const playing = i.state && i.state.playback === "playing"; const r = playing ? s.pause() : s.play(); if (!r || r.ok !== false) this._showOsd(playing ? "⏸ Paused" : "▶ Playing"); }
@@ -400,7 +404,7 @@ const CinemaUI = (() => {
     }
     openCoop() { if (this.coopOpen) return; if (this.cinOpen) this.close(); this.coopOpen = true; this.coop.hidden = false; this.refreshCoop(); const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); } this._ct = setInterval(() => this.refreshCoop(), 500); }
     closeCoop() { this.coopOpen = false; this.coop.hidden = true; clearInterval(this._ct); if (document.activeElement && this.coop.contains(document.activeElement)) document.activeElement.blur(); const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); } }
-    get modal() { return this.cinOpen || this.coopOpen; }
+    get modal() { return this.cinOpen || this.coopOpen || this.libOpen; }
 
     /* ---------- fullscreen ---------- */
     _isFullscreen() { return (document.fullscreenElement || document.webkitFullscreenElement) === this.stage; }
@@ -435,7 +439,7 @@ const CinemaUI = (() => {
     // to the "bare" fullscreen layout — no 170px reserved at the bottom for a panel that isn't showing — so
     // the video actually fills the screen edge-to-edge (16:9 permitting) instead of sitting in a smaller box.
     _syncFsExitChip() {
-      const bare = this._isFullscreen() && !this.cinOpen;
+      const bare = this._isFullscreen() && !this.cinOpen && !this.libOpen;
       this.fsExit.hidden = !bare;
       this.stage.classList.toggle("cin-fs-bare", bare);
     }

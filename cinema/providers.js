@@ -113,6 +113,92 @@ const CinemaProviders = (() => {
     createPlayer: (container, hooks) => CinemaDrive.createPlayer(container, hooks),
   };
 
+  /* ---------- Direct video link (a plain https URL to an .mp4/.webm/.ogg/.mov file) ----------
+     No account, no server, no secret: this is a bare <video> element pointed straight at the URL, exactly like
+     DriveAdapter's playback element but without Drive's auth/streaming-worker layer (there is nothing to sign in
+     to). Added for the Cinema Library's "Direct Video Link" source (cinema/library.js / cinema/library_ui.js).
+     Two things this does NOT do, on purpose: it can't verify in advance that a cross-origin host allows the
+     browser to read/seek the file (CORS) — some hosts work, some don't, and the only honest way to know is to
+     try; and it can't re-encode anything (that's Drive's HEVC path, cinema/hevc.js, untouched by this file). Both
+     surface as a clear onError message rather than a silent failure or a false "this will definitely play". */
+  const DIRECT_MEDIA_ERR = {
+    1: "Loading was stopped.", 2: "A network error interrupted the video.",
+    3: "Your browser couldn't decode this video (unsupported codec, or the file is damaged).",
+    4: "This link couldn't be played here. It may be offline, require sign-in, or the server may not allow this site to stream it (a CORS restriction some direct-video hosts apply).",
+  };
+  class DirectVideoAdapter {
+    constructor(container, hooks) {
+      this.hooks = hooks; this.dead = false; this.started = false; this.fatal = false; this.url = null;
+      this.v = document.createElement("video"); this.v.className = "cin-html5"; this.v.setAttribute("playsinline", "");
+      this.v.preload = "auto"; this.v.controls = false; this.v.disablePictureInPicture = true; this.v.setAttribute("controlsList", "nodownload noremoteplayback");
+      try { this.v.crossOrigin = "anonymous"; } catch (e) { /* ignore */ }   // lets getVideoPlaybackQuality etc. work when the host allows it; playback itself doesn't need it
+      container.appendChild(this.v);
+      this.ready = Promise.resolve();
+      const v = this.v;
+      v.addEventListener("loadeddata", () => { this.started = true; this.hooks.onReady && this.hooks.onReady(); this.hooks.onState && this.hooks.onState(this.state()); });
+      v.addEventListener("playing", () => this.hooks.onState && this.hooks.onState("playing"));
+      v.addEventListener("pause", () => { if (!v.ended) this.hooks.onState && this.hooks.onState("paused"); });
+      v.addEventListener("waiting", () => this.hooks.onState && this.hooks.onState("buffering"));
+      v.addEventListener("ended", () => this.hooks.onState && this.hooks.onState("ended"));
+      v.addEventListener("seeked", () => this.hooks.onState && this.hooks.onState(this.state()));
+      v.addEventListener("ratechange", () => this.hooks.onRate && this.hooks.onRate(v.playbackRate));
+      v.addEventListener("error", () => {
+        if (this.dead) return;
+        const code = v.error && v.error.code, msg = DIRECT_MEDIA_ERR[code] || "This video couldn't be played.";
+        this.fatal = true; this.hooks.onError && this.hooks.onError({ kind: "media", message: msg, fatal: true });
+      });
+    }
+    async load(videoId, { start = 0, autoplay = false } = {}) {
+      if (!C.DIRECT_URL_RE.test(videoId || "")) throw new Error("Invalid direct video link.");
+      this.started = false; this.fatal = false; this.url = videoId; this.clearSubtitles();
+      const v = this.v; v.pause();
+      this.pendingSeek = start > 0 ? start : null;
+      v.src = videoId; v.load();
+      if (autoplay) this.play();
+    }
+    addSubtitles(vtt, label) {
+      this.clearSubtitles();
+      const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" })), tr = document.createElement("track");
+      tr.kind = "subtitles"; tr.label = String(label || "Subtitles").slice(0, 60); tr.srclang = "und"; tr.src = url; tr.default = true;
+      this.v.appendChild(tr); this._subUrl = url; this._subTrack = tr; this.subLabel = tr.label;
+      const show = () => { for (const t of this.v.textTracks) t.mode = "showing"; };
+      tr.addEventListener("load", show); show(); setTimeout(show, 0);
+    }
+    clearSubtitles() { if (this._subTrack) { this._subTrack.remove(); this._subTrack = null; } if (this._subUrl) { URL.revokeObjectURL(this._subUrl); this._subUrl = null; } this.subLabel = ""; }
+    hasSubtitles() { return !!this._subTrack; }
+    play() { const p = this.v.play(); if (p && p.catch) p.catch((e) => { if (e && (e.name === "NotAllowedError" || e.name === "AbortError" || e.name === "NotSupportedError")) return; }); }
+    pause() { this.v.pause(); }
+    seek(t) { const d = this.duration(); const x = Math.max(0, d > 0 ? Math.min(t, d) : t); if (this.v.readyState >= 1) { try { this.v.currentTime = x; } catch (e) { /* ignore */ } } else this.pendingSeek = x; }
+    time() { const t = this.v.currentTime; return isFinite(t) ? t : 0; }
+    duration() { const d = this.v.duration; return isFinite(d) && d > 0 ? d : 0; }
+    state() {
+      const v = this.v;
+      if (this.dead || this.fatal || !this.url) return "unstarted";
+      if (!v.currentSrc && !v.getAttribute("src")) return "unstarted";
+      if (v.ended) return "ended";
+      if (!v.paused) return v.readyState < 3 ? "buffering" : "playing";
+      return this.started ? "paused" : v.readyState >= 2 ? "cued" : "unstarted";
+    }
+    setVolume(x) { this.v.volume = Math.max(0, Math.min(1, x / 100)); }
+    volume() { return Math.round(this.v.volume * 100); }
+    mute(m) { this.v.muted = !!m; }
+    isMuted() { return this.v.muted; }
+    setRate(r) { try { this.v.playbackRate = Math.max(0.25, Math.min(2, r)); } catch (e) { /* ignore */ } }
+    rate() { return this.v.playbackRate || 1; }
+    title() { try { return decodeURIComponent(String(this.url || "").split("/").pop().split(/[?#]/)[0]) || "Video"; } catch (e) { return "Video"; } }
+    destroy() {
+      this.dead = true; this.clearSubtitles();
+      try { this.v.pause(); this.v.removeAttribute("src"); this.v.load(); } catch (e) { /* ignore */ }
+      this.hooks = {}; this.v.remove();
+    }
+  }
+  const DirectVideoProvider = {
+    id: "direct", label: "Direct Video Link", canSync: true,
+    parse: (input) => C.parseDirectVideo(input),
+    available: () => ({ ok: true }),
+    createPlayer: (container, hooks) => new DirectVideoAdapter(container, hooks),
+  };
+
   /* ---------- NetMirror: recognised, but honestly unsupported ----------
      I looked for an official embed / playback-control API for it and found none (only unofficial mirror domains),
      so there is nothing permitted to integrate with. We don't frame, scrape or work around its player or login. */
@@ -139,7 +225,10 @@ const CinemaProviders = (() => {
     },
   };
 
-  const list = [YouTubeProvider, GDriveProvider, NetMirrorProvider];
+  // NetMirror must be checked before DirectVideoProvider: resolve() keeps only the FIRST non-"host" explanation it
+  // finds, and a netmirror-host link also fails DirectVideoProvider's extension check — without this order its
+  // specific "no sync API" message would be shadowed by DirectVideo's generic "not a video file link" one.
+  const list = [YouTubeProvider, GDriveProvider, NetMirrorProvider, DirectVideoProvider];
   const byId = () => Object.fromEntries(list.concat(UnsupportedProvider).map((p) => [p.id, p]));
   // test harnesses may add providers before the game loads; production ships only the ones above
   for (const p of window.__CINEMA_TEST_PROVIDERS || []) list.unshift(p);

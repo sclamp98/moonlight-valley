@@ -171,7 +171,7 @@ t("validatePos: presence packets are sanitised", () => {
   assert.strictEqual(C.validatePos({ w: "home", x: 1e9, y: 2 }), null); assert.strictEqual(C.validatePos({ w: "cinema", x: NaN, y: 2 }), null);
   const p = C.validatePos({ w: "cinema", x: 10, y: 20, d: "sideways", st: 7, nm: "<b>Eve</b>\u0000" + "x".repeat(50), g: "female" });
   assert.strictEqual(p.d, "down"); assert.strictEqual(p.st, -1); assert.ok(!/[<>\u0000]/.test(p.nm) && p.nm.length <= 24); assert.strictEqual(p.g, "female");
-  assert.deepStrictEqual(C.validatePos({ w: "out", nm: "Z" }), { w: "out", g: "male", nm: "Z" });
+  assert.deepStrictEqual(C.validatePos({ w: "out", nm: "Z" }), { w: "out", g: "male", nm: "Z", ot: null });
 });
 t("validateChat: sanitises text, rejects empty/garbage, keeps a numeric timestamp", () => {
   assert.strictEqual(C.validateChat(null), null); assert.strictEqual(C.validateChat(undefined), null); assert.strictEqual(C.validateChat("hi"), null);

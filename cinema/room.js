@@ -184,7 +184,52 @@ const Cinema = (() => {
       this.link.on("chat", (m) => this.onChat(m));
       this.link.on("down", (why) => { this.remote = null; game.showMessage(why || "Co-op link closed", 3000); this.ui.refreshBadge(); });
       this.link.on("restored", () => { game.showMessage("Reconnected", 2000); this.sendPos(true); this.session._send("cin:sync", { state: this.session.active ? this.session.state : null, joined: this.session.joined }); });
+
+      /* ---------- Movie Library ----------
+         Data/storage/room-sync: cinema/library.js. DOM: cinema/library_ui.js. The Library button lives in the
+         existing "Watch Together" panel's header (next to Chat / Fullscreen / Close); one click on a movie
+         hands straight off to the SAME session/UI the "paste a link" flow already uses — no second player. */
+      this.library = new CinemaLibrary.Store({ self, notify: (t) => game.showMessage(t, 3400) });
+      this.library.setLink(this.link);
+      this.libraryUI = new CinemaLibraryUI.LibraryUI({
+        library: this.library, self, stage: this.ui.stage,
+        getSession: () => this.session, getUI: () => this.ui, getLink: () => this.link,
+        headerMount: this.ui.panel.querySelector(".cin-head"), headerAnchor: this.ui.panel.querySelector("#cin-chat-btn"),
+      });
+      // Whoever is watching gets a movie's own configured subtitles automatically and has their place in it
+      // remembered — however playback started. The player who actually clicked the card already gets this (plus
+      // the resume-seek and the one Play command) from LibraryUI.play() itself; this part additionally covers
+      // the PARTNER, whose video simply arrived via the ordinary cin:state sync, by reading the player only —
+      // it never issues a command, so it can never conflict with the sync it is riding along with.
+      this._libWatch = { key: null, applied: false, progAt: 0 };
+      this.session.onChange(() => {
+        const s = this.session;
+        if (!s.active || !s.joined || s.adapterStatus !== "ready") { this._libWatch.key = null; return; }
+        const key = s.adapterProvider + "|" + s.loadedVideo;
+        if (key !== this._libWatch.key) { this._libWatch.key = key; this._libWatch.applied = false; }
+        const hit = this.library.findByVideo(s.adapterProvider, s.loadedVideo);
+        if (!hit) return;
+        if (!this._libWatch.applied) { this._libWatch.applied = true; if (hit.movie.subtitle && hit.movie.subtitle.enabled !== false) this.applyLibSubtitle(hit.movie); }
+        const now = performance.now();
+        if (now - this._libWatch.progAt > 4000) { this._libWatch.progAt = now; const i = s.info(); if (i.duration > 0) this.library.saveProgress(hit.movie, i.time, i.duration); }
+      });
       return this;
+    },
+    // Same conversion/fetch logic as the panel's own manual "CC Subtitles" picker (cinema/ui.js) and
+    // LibraryUI's one-click flow — kept here too since this side never has a File to read, only what the
+    // library entry already stored (a fetched/converted .srt-or-.vtt URL, or an uploaded file's saved text).
+    async applyLibSubtitle(m) {
+      const ad = this.session.adapter; if (!ad || !ad.addSubtitles) return;
+      const sub = m.subtitle; if (!sub) return;
+      try {
+        if (sub.kind === "file" && sub.vtt) { ad.addSubtitles(sub.vtt, sub.label || "Subtitles"); return; }
+        if (sub.kind === "url" && sub.url) {
+          const res = await fetch(sub.url); if (!res.ok) throw new Error();
+          const text = await res.text();
+          const vtt = /^WEBVTT/.test(text.trim()) ? text : C.srtToVtt(text);
+          if (vtt) ad.addSubtitles(vtt, sub.label || "Subtitles");
+        }
+      } catch (e) { /* the player's own error area already covers video failures; a missing subtitle isn't fatal */ }
     },
     /* chat: incoming messages from the partner, forwarded straight to the UI's chat panel */
     onChat(m) {

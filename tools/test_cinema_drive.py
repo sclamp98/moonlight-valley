@@ -121,7 +121,7 @@ try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required"])
         S = P(br, "Shuja", "male", "S"); Ai = P(br, "Aisha", "female", "Ai")
-        chk("Drive provider is registered next to YouTube", S.ev("CinemaProviders.syncable().join()") == "youtube,gdrive")
+        chk("Drive provider is registered next to YouTube", S.ev("CinemaProviders.syncable().join()") == "youtube,gdrive,direct")
         chk("both enter the cinema and link up over real WebRTC", S.go_cinema() and Ai.go_cinema() and connect(S, Ai))
         S.at("tv"); S.key("e"); Ai.at("tv"); Ai.key("e")
 

@@ -24,7 +24,10 @@ const CinemaCore = (() => {
   const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   const YT_ID = /^[A-Za-z0-9_-]{11}$/;
   const DRIVE_ID = /^[A-Za-z0-9_-]{15,100}$/;                                          // Google Drive file ids (typically 28-44 chars)
-  const VIDEO_ID = { youtube: YT_ID, gdrive: DRIVE_ID };                                // id shape per provider
+  // A "direct link" video's id IS the playable URL itself (https only; no quotes/angle-brackets/whitespace,
+  // since it is never used as HTML — only as a <video> src / fetch target — but is still kept narrow for safety).
+  const DIRECT_URL_RE = /^https:\/\/[^\s"'<>]{1,900}$/;
+  const VIDEO_ID = { youtube: YT_ID, gdrive: DRIVE_ID, direct: DIRECT_URL_RE };         // id shape per provider
   const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be"]);
 
   const num = (v, lo, hi, dflt) => (typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
@@ -95,6 +98,30 @@ const CinemaCore = (() => {
     else if (["open", "uc", "download"].includes(parts[0])) id = u.searchParams.get("id");
     if (!id || !DRIVE_ID.test(id)) return { ok: false, kind: "drive", error: "I couldn't find a Drive file ID in that link. Use a link like drive.google.com/file/d/…/view (Share → Copy link)." };
     return { ok: true, provider: "gdrive", videoId: id, start: 0, url: "https://drive.google.com/file/d/" + id + "/view" };
+  }
+
+  /* ---------- a direct video link (plain https URL to a video file) -> { ok, provider: "direct", videoId: url, start: 0, url } ----------
+     Only https, and only an extension the browser can plausibly decode natively (no server, no conversion — unlike Drive/HEVC).
+     This is a FORMAT check, not an accessibility check: a link can look right and still 404, be CORS-blocked, or use an
+     unsupported codec inside a supported container — those are reported by the player itself when it actually tries to load it
+     (never claimed as "verified" here). Google Drive share/preview pages are explicitly refused with a clear redirect to the
+     Drive flow, since a share link is not a direct video URL even though it looks like a link to the file. */
+  const DIRECT_EXT_RE = /\.(mp4|m4v|webm|ogg|ogv|mov)(?:[?#]|$)/i;
+  function parseDirectVideo(input) {
+    let s = String(input == null ? "" : input).trim();
+    if (!s) return { ok: false, kind: "empty", error: "Paste a direct video link first." };
+    if (s.length > 900) return { ok: false, kind: "invalid", error: "That link is too long to be a video link." };
+    if (/^(?:drive|docs)\.google\.com\//i.test(s) || /^www\.(?:drive|docs)\.google\.com\//i.test(s)) s = "https://" + s;
+    let u;
+    try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : "https://" + s); } catch (e) { return { ok: false, kind: "invalid", error: "That doesn't look like a link." }; }
+    if (u.protocol !== "https:") return { ok: false, kind: "invalid", error: "Direct video links must start with https:// (plain http isn't supported here)." };
+    if (u.username || u.password) return { ok: false, kind: "invalid", error: "Links with a username or password are not supported." };
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (DRIVE_HOSTS.has(host) || host === "youtube.com" || host === "www.youtube.com" || host === "youtu.be" || host === "m.youtube.com") {
+      return { ok: false, kind: "wrongtype", error: "That's a Google Drive / YouTube link. Use the Google Drive field (or paste it in the main video box) instead of Direct Video Link." };
+    }
+    if (!DIRECT_EXT_RE.test(u.pathname + u.search)) return { ok: false, kind: "invalid", error: "That link doesn't look like a direct video file (expected .mp4, .webm, .ogg or .mov). If it's a page that merely links to or shows a video, paste the actual file link." };
+    return { ok: true, provider: "direct", videoId: u.toString(), start: 0, url: u.toString() };
   }
 
   const NETMIRROR_RE = /(^|\.)netmirror[a-z0-9-]*\.[a-z.]+$/i;
@@ -202,6 +229,40 @@ const CinemaCore = (() => {
     return { text, ts };
   }
 
+  /* ---------- cinema library: movie records (My Library is local-only and never validated this strictly;
+     this validator exists for ROOM LIBRARY records that arrive over the co-op link — never trust a peer's JSON). ---------- */
+  const LIB_PROVIDERS = ["youtube", "gdrive", "direct"];
+  const LIB_SUB_KIND = ["none", "url"];                          // "file" (an uploaded .srt/.vtt) never crosses the wire — too big, and untrusted text we'd have to re-validate as a file anyway
+  const HTTPS_URL_RE = /^https:\/\/[^\s"'<>]{1,900}$/;
+  const str = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, max) : "");
+  function validateLibMovie(o) {
+    if (!o || typeof o !== "object") return null;
+    if (!ID_RE.test(o.id || "")) return null;
+    if (!LIB_PROVIDERS.includes(o.provider)) return null;
+    const idRe = VIDEO_ID[o.provider];
+    if (!idRe || !idRe.test(o.videoId || "")) return null;
+    if (!ID_RE.test(o.addedBy || "")) return null;
+    if (!Number.isInteger(o.updatedAt) || o.updatedAt < 0) return null;
+    const title = str(o.title, 120); if (!title) return null;
+    let sub = null;
+    if (o.subtitle && typeof o.subtitle === "object" && LIB_SUB_KIND.includes(o.subtitle.kind) && o.subtitle.kind !== "none") {
+      const url = str(o.subtitle.url, 900);
+      if (url && HTTPS_URL_RE.test(url)) sub = { kind: "url", url, lang: str(o.subtitle.lang, 12) || "und", label: str(o.subtitle.label, 60) || "Subtitles", enabled: o.subtitle.enabled !== false };
+    }
+    const poster = str(o.poster, 900);
+    return {
+      id: o.id, provider: o.provider, videoId: o.videoId,
+      title, desc: str(o.desc, 500), category: str(o.category, 40) || "Uncategorized",
+      year: Number.isInteger(o.year) && o.year > 1870 && o.year < 2200 ? o.year : null,
+      // Room Library posters are a URL only (never a data: image) — an uploaded poster is too big for a co-op wire message
+      // and silently dropped by the link's own size cap, so it's kept local to "My Library" instead (see cinema/library.js).
+      poster: poster && HTTPS_URL_RE.test(poster) ? poster : "",
+      durationSec: num(o.durationSec, 0, 3600 * 24 * 10, 0),
+      subtitle: sub, addedBy: o.addedBy, addedByName: str(o.addedByName, 24) || "Partner",
+      createdAt: Number.isInteger(o.createdAt) && o.createdAt >= 0 ? o.createdAt : o.updatedAt, updatedAt: o.updatedAt, scope: "room",
+    };
+  }
+
   /* ---------- subtitles: .srt / .vtt text -> WebVTT (or null if it has no usable cue) ---------- */
   function srtToVtt(raw) {
     const t = String(raw == null ? "" : raw).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
@@ -219,7 +280,7 @@ const CinemaCore = (() => {
     return cues ? out.join("\n") : null;
   }
 
-  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, ID_RE, parseYouTube, parseDrive, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, fmtTime, randomId, nearestRate };
+  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, DIRECT_URL_RE, HTTPS_URL_RE, ID_RE, parseYouTube, parseDrive, parseDirectVideo, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, validateLibMovie, fmtTime, randomId, nearestRate };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   return api;
 })();

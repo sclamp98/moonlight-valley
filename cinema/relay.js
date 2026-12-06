@@ -61,6 +61,7 @@ const CoopRelay = (() => {
       try { console.debug(line); } catch (e) { /* ignore */ }
     }
     get open() { return !!(this.peer && this._attached && this.rt && this.rt.connection.state === "connected"); }
+    get roomKey() { return (this._room && this._room.roomId) || "local"; }   // namespaces the shared Room Library per invite code (see cinema/library.js)
 
     /* ---- setup ---- */
     createInvite() {

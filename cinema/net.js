@@ -80,6 +80,7 @@ const CoopLink = (() => {
     emit(type, ...a) { for (const f of (this.handlers[type] || []).slice()) { try { f(...a); } catch (e) { console.error("[coop]", type, e); } } }
     set(state, detail = "") { if (state === this.state && detail === this.detail) return; this.state = state; this.detail = detail; this.emit("status", { state, detail }); }
     get open() { return !!this.dc && this.dc.readyState === "open"; }
+    get roomKey() { return "local"; }                      // direct link has no room id; one shared local slot (see cinema/library.js)
     peerNow() { return Date.now() + this.offset; }                  // the partner's clock, estimated
 
     _newPc() {
