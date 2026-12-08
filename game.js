@@ -369,7 +369,22 @@ const WEAPON_CLIP = { sword: "sword", steel_sword: "sword", bow: "bow", crossbow
 const OUTFITS = {
   overalls_m: { id: "overalls_m", gender: "male", label: "Farmhand Overalls", price: 120, thumb: "assets/clothing/overalls_m/male_stand_down.png" },
   sundress_f: { id: "sundress_f", gender: "female", label: "Meadow Sundress", price: 120, thumb: "assets/clothing/sundress_f/female_stand_down.png" },
+  // Full-body COSTUMES (CraftPix "Free 3 Cyberpunk Sprites", licence note in assets/clothing/CRAFTPIX_LICENSE.txt). Unlike the two overlays above they
+  // replace the body sprite while worn, so they suit either gender (gender: "any"). Side-view art: walking up/down keeps the last left/right facing.
+  // costume.fh = the character's height in its 48x48 frames, costume.cx = its centre column (so it stands on the same spot as the body).
+  cyber_biker:  { id: "cyber_biker",  gender: "any", label: "Cyber Biker",  price: 250, thumb: "assets/clothing/cyber_biker/thumb.png",  costume: { fh: 34, cx: 13 } },
+  cyber_punk:   { id: "cyber_punk",   gender: "any", label: "Cyber Punk",   price: 250, thumb: "assets/clothing/cyber_punk/thumb.png",   costume: { fh: 34, cx: 13 } },
+  cyber_cyborg: { id: "cyber_cyborg", gender: "any", label: "Cyber Cyborg", price: 250, thumb: "assets/clothing/cyber_cyborg/thumb.png", costume: { fh: 35, cx: 12 } },
 };
+const outfitFits = (o) => !!o && (o.gender === "any" || o.gender === CONFIG.PLAYER_CHARACTER);   // may this profile buy / own / wear it?
+const COSTUME_CLIPS = { idle: { n: 4, fps: 7 }, run: { n: 6 }, attack: { n: 6 }, hurt: { n: 2 }, death: { n: 6 } };   // frames per strip (48x48 each)
+const costumeCache = {};   // "outfitId/clip" -> Image
+function costumeClipImg(outfitId, clip) {
+  const key = `${outfitId}/${clip}`;
+  let img = costumeCache[key];
+  if (img === undefined) { img = new Image(); img.src = `assets/clothing/${outfitId}/${clip}.png`; img.onerror = () => { costumeCache[key] = null; }; costumeCache[key] = img; }
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
 const clothingOverlayCache = {}; // "outfitId/frame.png" -> Image (lazy-loaded, shared across all players wearing it)
 function clothingOverlayFor(outfitId, framePath) {
   if (!outfitId) return null;
@@ -706,6 +721,8 @@ class Player extends Entity {
   // (the caller then skips the weapon-icon overlay because the weapon is already in the art).
   startWeaponAnim(weaponId) {
     this.wClip = null;
+    const wo = this.outfit && OUTFITS[this.outfit];
+    if (wo && wo.costume) return false;   // the weapon clips are body art; a costume shows the weapon icon like any other swing
     const clip = this.weaponClips[WEAPON_CLIP[weaponId]];
     if (!clip || !clip.ready() || !clip.dirs.includes(this.dirKey)) return false;
     this.wClip = { seq: clip, mirror: this.dirKey === clip.mirrorOn };
@@ -756,6 +773,23 @@ class Player extends Entity {
     if (st.ready()) return { img: st.at(0), mirror: sideways && mirror, bob: false, meta: st.meta };
     return null;
   }
+  // Full-body costume: idle / run (paced by distance walked, like the body's walk cycle) / tool swing (paced by the swing) / collapsed.
+  // Pixel art, so no smoothing. Returns false when the strip isn't loaded yet.
+  drawCostume(ctx, o, footX, footY, tint) {
+    const c = o.costume, k = CONFIG.SPRITE_H.player / c.fh, C = COSTUME_CLIPS;
+    if (this.dirKey === "left") this._costSide = -1; else if (this.dirKey === "right" || !this._costSide) this._costSide = 1;
+    let clip = "idle", i = Math.floor(performance.now() / 1000 * C.idle.fps) % C.idle.n;
+    if (this.dead) { clip = "death"; i = C.death.n - 1; }
+    else if (this.attackTimer > 0 && !this.noSwing) { clip = "attack"; i = Math.floor(Math.min(0.999, Math.max(0, 1 - this.attackTimer / (this.attackDur || 0.4))) * C.attack.n); }
+    else if (this.moving) { clip = "run"; i = Math.floor((this.walkDist / CONFIG.WALK_CYCLE_DIST) * C.run.n) % C.run.n; }
+    const img = costumeClipImg(o.id, clip); if (!img) return false;
+    const F = 48;
+    ctx.save(); ctx.imageSmoothingEnabled = false; if (tint) ctx.globalAlpha = 0.55;
+    ctx.translate(footX, footY); ctx.scale(this._costSide, 1);
+    ctx.drawImage(img, i * F, 0, F, F, -c.cx * k, -F * k, F * k, F * k);   // frame bottom = feet; mirrored about the character's own centre
+    ctx.restore();
+    return true;
+  }
   draw(ctx, camera) {
     const footX = this.cx - camera.x, footY = this.y + this.h - camera.y;
     if (CONFIG.PLAYER_NAME) { // name tag
@@ -771,6 +805,8 @@ class Player extends Entity {
     ctx.fill();
 
     const tint = this.hurtTimer > 0 && Math.floor(this.hurtTimer * 16) % 2 ? "rgba(255,80,80,0.55)" : null;
+    const co = this.outfit && OUTFITS[this.outfit];
+    if (co && co.costume && this.drawCostume(ctx, co, footX, footY, tint)) return;   // full-body costume instead of the body (falls through to the body until its art has loaded)
     // Clothing overlay: looked up by the exact frame currently being drawn and painted in the same
     // call, right after the body, so it always shares the body's position/scale/mirror and can never
     // drift, float, or misalign — frames with no matching art (e.g. the named-weapon clips) simply
@@ -2021,12 +2057,12 @@ class Game {
     if (!listEl) return;
     listEl.innerHTML = "";
     for (const outfit of Object.values(OUTFITS)) {
-      if (outfit.gender !== CONFIG.PLAYER_CHARACTER) continue; // this profile's shop only stocks its own gender's outfit
+      if (!outfitFits(outfit)) continue; // this profile's shop stocks its own gender's outfits + the unisex costumes
       const owned = !!this.clothing[outfit.id];
       const row = document.createElement("div");
       row.className = "cloth-row";
       row.innerHTML = `<img class="outfit-thumb" src="${outfit.thumb}" alt="">
-        <div class="cloth-info"><div class="cloth-name">${outfit.label}</div>
+        <div class="cloth-info"><div class="cloth-name">${outfit.label}${outfit.costume ? " <small>(full costume)</small>" : ""}</div>
         <div class="cloth-price">${owned ? "Owned" : outfit.price + "g"}</div></div>
         <button class="cook-btn" ${owned ? "disabled" : ""}>${owned ? "Owned" : "Buy"}</button>`;
       if (!owned) row.querySelector(".cook-btn").addEventListener("click", () => this.buyOutfit(outfit.id));
@@ -2035,7 +2071,7 @@ class Game {
   }
   buyOutfit(id) {
     const outfit = OUTFITS[id];
-    if (!outfit || outfit.gender !== CONFIG.PLAYER_CHARACTER || this.clothing[id] || this.coins < outfit.price) return;
+    if (!outfitFits(outfit) || this.clothing[id] || this.coins < outfit.price) return;
     this.coins -= outfit.price;
     this.clothing[id] = true; // ownership only; equipping is a separate, explicit step in the wardrobe
     this.saveGame(true);
@@ -2068,12 +2104,12 @@ class Game {
     if (!defEquipped) defRow.querySelector(".cook-btn").addEventListener("click", () => this.equipOutfit(null));
     listEl.appendChild(defRow);
     for (const outfit of Object.values(OUTFITS)) {
-      if (outfit.gender !== CONFIG.PLAYER_CHARACTER || !this.clothing[outfit.id]) continue;
+      if (!outfitFits(outfit) || !this.clothing[outfit.id]) continue;
       const equipped = this.player.outfit === outfit.id;
       const row = document.createElement("div");
       row.className = "cloth-row";
       row.innerHTML = `<img class="outfit-thumb" src="${outfit.thumb}" alt="">
-        <div class="cloth-info"><div class="cloth-name">${outfit.label}</div>
+        <div class="cloth-info"><div class="cloth-name">${outfit.label}${outfit.costume ? " <small>(full costume)</small>" : ""}</div>
         <div class="cloth-price">${equipped ? "Equipped" : "Owned"}</div></div>
         <button class="cook-btn" ${equipped ? "disabled" : ""}>${equipped ? "Equipped" : "Equip"}</button>`;
       if (!equipped) row.querySelector(".cook-btn").addEventListener("click", () => this.equipOutfit(outfit.id));
@@ -2081,7 +2117,7 @@ class Game {
     }
   }
   equipOutfit(id) {
-    if (id !== null && (!OUTFITS[id] || OUTFITS[id].gender !== CONFIG.PLAYER_CHARACTER || !this.clothing[id])) return;
+    if (id !== null && (!outfitFits(OUTFITS[id]) || !this.clothing[id])) return;
     this.player.outfit = id;
     this.saveGame(true);
     this.renderWardrobe();
@@ -2387,7 +2423,7 @@ class Game {
     // never equip art that doesn't match this profile's character.
     this.clothing = {};
     if (data.clothing && typeof data.clothing === "object" && !Array.isArray(data.clothing)) {
-      for (const id of Object.keys(data.clothing)) if (OUTFITS[id] && OUTFITS[id].gender === CONFIG.PLAYER_CHARACTER) this.clothing[id] = true;
+      for (const id of Object.keys(data.clothing)) if (outfitFits(OUTFITS[id])) this.clothing[id] = true;
     }
     this.equippedOutfit = typeof data.outfit === "string" && this.clothing[data.outfit] ? data.outfit : null;
     this.waypoint = data.waypoint && WORLD.pages[data.waypoint.page] ? data.waypoint : null;

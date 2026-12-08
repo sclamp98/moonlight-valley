@@ -28,6 +28,26 @@ const HallKit = (() => {
   const wallOf = (n, x, y, o = {}) => Object.assign({ n, x, y, wall: true, nocol: true }, o);
   const flatOf = (n, x, y, o = {}) => Object.assign({ n, x, y, flat: true, nocol: true }, o);
 
+  /* ---------- how a farmer sits on each piece of furniture (art: assets/seat/*, built from seating_male_1_female_1.mp4 by tools/build_seating_assets.py) ----------
+     v   = "side" | "front" | "back"   which sitting pose to draw (seen from the side / facing us / back to us)
+     dir = for "side": which way each seat faces, one letter per seat of that piece, "R" or "L" (a 2-seat sofa: first seat R, second seat L = they face each other)
+     Anything not listed here sits "front". To change a seat, edit its line - nothing else needs touching. */
+  const SEAT_VIEW = {
+    stool_red:    { v: "back" },                                   // the piano stool: back to us, facing the piano
+    chair_dn:     { v: "front" }, chair_dn2: { v: "front" },       // dining table: facing us across the table (the table hides the legs)
+    sofa_teal:    { v: "side", dir: ["R", "L"] },                  // sofas: side-on, the two seats face each other
+    sofa_navy:    { v: "side", dir: ["R", "L"] },
+    armchair_a:   { v: "side", dir: ["R"] },                       // armchairs flank the sofa and face inward
+    armchair_b:   { v: "side", dir: ["L"] },
+    chair_gaming: { v: "back" },                                   // gaming chair: back to us, facing the screen
+    beanbag_red:  { v: "side", dir: ["R"] }, beanbag_green: { v: "side", dir: ["L"] },
+  };
+  const seatView = (name, si) => { const v = SEAT_VIEW[name] || { v: "front" }; return { v: v.v, flip: (v.dir ? v.dir[Math.min(si, v.dir.length - 1)] : "R") === "L" }; };
+  const SEAT_DROP = 3;                                             // the sitter sinks 1 art pixel into the cushion
+  const seatImgs = {};
+  const seatImg = (spec) => { const im = seatImgs[spec.file] || (seatImgs[spec.file] = Object.assign(new Image(), { src: spec.file })); return ok(im) ? im : null; };
+  if (typeof SEAT_ART !== "undefined") for (const g of ["m", "f"]) for (const spec of Object.values(SEAT_ART[g])) seatImg(spec);   // preload, so the very first sit already shows the new pose
+
   class Spot extends Interactable {
     constructor(o) { super({ x: o.x * S, y: o.y * S, w: o.w * S, h: o.h * S, name: o.label, prompt: o.prompt, solid: false }); this.act = o.act; this.slot = o.slot; this.say = o.say; this.hl = null; }
     onInteract(game) { HallKit.act(game, this); }
@@ -62,9 +82,9 @@ const HallKit = (() => {
       const draw = (ctx, cam) => this.sprite(ctx, cam, d, x, y);
       if (d.flat) { this.flats.push({ draw }); return; }
       // seats: d.seat = x offsets (art px) of each place to sit, d.hip = where the sitter's hips are (art px below the sprite top)
-      for (const dx of d.seat || []) {
+      for (const [si, dx] of (d.seat || []).entries()) {
         const id = this.seats.length;
-        this.seats.push({ id, cx: (x + dx) * S, hipY: (y + d.hip) * S, bottom, front: bottom * S + 6 });
+        this.seats.push({ id, cx: (x + dx) * S, hipY: (y + d.hip) * S, bottom, front: bottom * S + 6, view: seatView(d.n, si) });
         this.spots.push(new Spot({ x: x + dx - 12, y: d.back ? y - 2 : bottom + 1, w: 24, h: 13, act: "sit", slot: id, label: "Seat", prompt: "Sit down" }));   // d.back: the front is hidden behind a table, so you step up to it from behind
       }
       if (d.wall) { this.walls.push({ draw }); return; }
@@ -108,7 +128,26 @@ const HallKit = (() => {
       for (const d of list) d.draw(ctx, cam);
       if (game.nearestIn) { const r = game.nearestIn; ctx.strokeStyle = "rgba(255,246,194,.8)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeRect(r.x - cam.x, r.y - cam.y, r.w, r.h); ctx.setLineDash([]); }
     }
-    drawSeated(ctx, cam, who, st) {                                 // the farmer from the hips up, in front of the backrest, behind the seat cushion
+    // A seated farmer: the real sitting pose (side / front / back, per SEAT_VIEW) with its hip anchor on the seat. Furniture that is sorted in front of the
+    // chair (the dining table) hides the legs by itself. Falls back to the old "standing body from the hips up" while the art loads or when an outfit /
+    // costume is worn (the seated art is the bare body, so the clothes would vanish).
+    drawSeated(ctx, cam, who, st) {
+      const game = window.game, now = performance.now(), gender = who === game.player ? CONFIG.PLAYER_CHARACTER : who.gender;
+      const set = typeof SEAT_ART !== "undefined" && SEAT_ART[gender === "female" ? "f" : "m"], spec = set && !who.outfit && st.view && set[st.view.v], im = spec && seatImg(spec);
+      if (!im) return this.drawSeatedBody(ctx, cam, who, st);
+      if (!who._seatLast || now - who._seatLast > 400 || who._seatId !== st.id) who._seatSince = now;          // a new sitting: fade in
+      who._seatLast = now; who._seatId = st.id;
+      const a = Math.min(1, (now - who._seatSince) / 150);
+      if (a < 1) { ctx.save(); ctx.globalAlpha = 1 - a; this.drawSeatedBody(ctx, cam, who, st); ctx.restore(); }
+      const k = CONFIG.SPRITE_H.player / SEAT_ART.refH, x = st.cx - cam.x, y = st.hipY - cam.y + SEAT_DROP;
+      ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); if (st.view.flip) ctx.scale(-1, 1);
+      ctx.drawImage(im, -spec.hx * k, -spec.hy * k, spec.W * k, spec.H * k);
+      ctx.restore();
+      const name = who === game.player ? CONFIG.PLAYER_NAME : who.label;                                       // name tag over the head, same look as the standing one
+      if (name) { ctx.save(); ctx.globalAlpha *= a; ctx.font = "bold 12px 'Trebuchet MS', sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(30,18,10,.85)"; ctx.fillStyle = "#fde6b2";
+        const ty = y - spec.hy * k - 6; ctx.strokeText(name, x, ty); ctx.fillText(name, x, ty); ctx.restore(); }
+    }
+    drawSeatedBody(ctx, cam, who, st) {                             // the old look: the standing farmer from the hips up, in front of the backrest, behind the seat cushion
       ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, st.hipY - cam.y + 1e5); ctx.clip();
       try { who.draw(ctx, cam); } finally { ctx.restore(); }
     }

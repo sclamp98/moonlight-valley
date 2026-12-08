@@ -798,7 +798,7 @@ const WORLD = (() => {
         a.kitchen(31, 30.5); a.lantern(29.6, 25.3); a.lantern(34.2, 22.4); a.lantern(40.4, 25.3); a.lantern(17.6, 22.6); a.planter(41, 24.4, 1);
         a.npc("teal", "Wanderer Mara", 39, 30, { radius: 80, lines: ["Four roads meet here. North is the farm, south the skeleton hollow.", "The trader pays well for tomatoes in summer."] });
         a.npc("dark", "Trader Pip", 20.5, 24.6, { behavior: "stand", lines: ["Seeds, supplies, the odd gem. Take a look!"] });
-        a.npc("violet", "Seamstress Tilly", 32.5, 24.6, { behavior: "stand", lines: ["Two outfits so far, dear - more on the way once the loom's fixed.", "Buy here, then try things on at your own wardrobe at home."] });
+        a.npc("violet", "Seamstress Tilly", 32.5, 24.6, { behavior: "stand", lines: ["Five outfits now, dear - two country classics and three cyber costumes. More on the way once the loom's fixed.", "Buy here, then try things on at your own wardrobe at home."] });
         a.chest(52, 38, "Cart Chest", [{ id: "bread", qty: 2 }, { id: "potion", qty: 1 }], 25);
         a.sign(33.2, 25.3, "South Crossing - the trader buys what you grow, the seamstress dresses you for it.", 1);
         a.safe(24, 21, 44, 33);
