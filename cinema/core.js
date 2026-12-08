@@ -263,6 +263,49 @@ const CinemaCore = (() => {
     };
   }
 
+  /* ---------- admin-controlled central library: one movie record, stored server-side (api/_store.js).
+     More permissive than validateLibMovie (an admin-uploaded poster/subtitle FILE is allowed, stored as a
+     data: URL / inline VTT text, capped in size), but still never trusts the input — same discipline as
+     every other validator here, now applied to what arrives at the backend instead of over the co-op link. ---------- */
+  const ADMIN_SUB_KIND = ["none", "url", "file"];
+  const MAX_ADMIN_POSTER_BYTES = 280000;      // a data: poster (base64 text length) — roughly a 200 KB image
+  const MAX_ADMIN_SUB_BYTES = 450000;         // converted WebVTT text, inline
+  const DATA_IMG_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+  function validateAdminPoster(v) {
+    const s = String(v == null ? "" : v);
+    if (!s) return "";
+    if (HTTPS_URL_RE.test(s) && s.length <= 900) return s;
+    if (DATA_IMG_RE.test(s) && s.length <= MAX_ADMIN_POSTER_BYTES) return s;
+    return "";
+  }
+  function validateAdminSub(o) {
+    if (!o || typeof o !== "object" || !ADMIN_SUB_KIND.includes(o.kind) || o.kind === "none") return null;
+    const lang = str(o.lang, 20) || "und", label = str(o.label, 60) || "Subtitles", enabled = o.enabled !== false;
+    if (o.kind === "url") { const u = str(o.url, 900); return HTTPS_URL_RE.test(u) ? { kind: "url", url: u, lang, label, enabled } : null; }
+    if (o.kind === "file") { const vtt = typeof o.vtt === "string" ? o.vtt.slice(0, MAX_ADMIN_SUB_BYTES) : ""; return vtt ? { kind: "file", vtt, lang, label, enabled } : null; }
+    return null;
+  }
+  // o.id / o.createdAt / o.updatedAt are assigned by the server (api/library-save.js) before this runs —
+  // this function only checks they're the right SHAPE, it never trusts a client-claimed id as authoritative
+  // for anything but "which existing record to replace" (and even that is re-checked server-side).
+  function validateAdminMovie(o) {
+    if (!o || typeof o !== "object") return null;
+    if (!ID_RE.test(o.id || "")) return null;
+    if (!LIB_PROVIDERS.includes(o.provider)) return null;
+    const idRe = VIDEO_ID[o.provider];
+    if (!idRe || !idRe.test(o.videoId || "")) return null;
+    const title = str(o.title, 160); if (!title) return null;
+    if (!Number.isInteger(o.createdAt) || o.createdAt < 0) return null;
+    if (!Number.isInteger(o.updatedAt) || o.updatedAt < 0) return null;
+    return {
+      id: o.id, provider: o.provider, videoId: o.videoId, title,
+      desc: str(o.desc, 2000), category: str(o.category, 60) || "Uncategorized",
+      year: Number.isInteger(o.year) && o.year > 1870 && o.year < 2200 ? o.year : null,
+      poster: validateAdminPoster(o.poster), durationSec: num(o.durationSec, 0, 3600 * 24 * 10, 0),
+      subtitle: validateAdminSub(o.subtitle), createdAt: o.createdAt, updatedAt: o.updatedAt,
+    };
+  }
+
   /* ---------- subtitles: .srt / .vtt text -> WebVTT (or null if it has no usable cue) ---------- */
   function srtToVtt(raw) {
     const t = String(raw == null ? "" : raw).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
@@ -280,7 +323,7 @@ const CinemaCore = (() => {
     return cues ? out.join("\n") : null;
   }
 
-  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, DIRECT_URL_RE, HTTPS_URL_RE, ID_RE, parseYouTube, parseDrive, parseDirectVideo, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, validateLibMovie, fmtTime, randomId, nearestRate };
+  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, DIRECT_URL_RE, HTTPS_URL_RE, ID_RE, parseYouTube, parseDrive, parseDirectVideo, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, validateLibMovie, validateAdminMovie, MAX_ADMIN_POSTER_BYTES, MAX_ADMIN_SUB_BYTES, fmtTime, randomId, nearestRate };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   return api;
 })();

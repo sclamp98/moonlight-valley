@@ -69,7 +69,15 @@ function allow(key, [max, windowMs], now = Date.now()) {
   if (BUCKETS.size > 5000) for (const [k, v] of BUCKETS) if (now - v.t0 > 3600e3) BUCKETS.delete(k);       // bounded memory
   return b.n <= max ? true : Math.max(1, Math.ceil((b.t0 + windowMs - now) / 1000));
 }
-const LIMITS = { room: [[6, 60e3], [40, 3600e3]], auth: [[20, 60e3], [200, 3600e3]], roomGlobal: [[120, 60e3]] };
+const LIMITS = {
+  room: [[6, 60e3], [40, 3600e3]], auth: [[20, 60e3], [200, 3600e3]], roomGlobal: [[120, 60e3]],
+  // Movie Library (single admin-controlled central library — see api/_admin.js, api/_store.js):
+  adminLogin: [[8, 60e3], [30, 3600e3]],      // slow a password-guessing bot down without locking out a real typo
+  adminLogout: [[20, 60e3]],
+  libRead: [[120, 60e3]],                     // public: every player calls this on open (no login needed)
+  libWrite: [[30, 60e3]],                     // admin-only (checked again inside the handler); still rate-limited in case the password leaks
+  libToken: [[30, 60e3]],
+};
 function resetLimits() { BUCKETS.clear(); }
 
 // Same-origin only (plus origins listed in MV_ALLOWED_ORIGINS, comma separated). A browser always sends Origin on a cross-site POST; scripts without

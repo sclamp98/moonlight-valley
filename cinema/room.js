@@ -186,14 +186,17 @@ const Cinema = (() => {
       this.link.on("restored", () => { game.showMessage("Reconnected", 2000); this.sendPos(true); this.session._send("cin:sync", { state: this.session.active ? this.session.state : null, joined: this.session.joined }); });
 
       /* ---------- Movie Library ----------
-         Data/storage/room-sync: cinema/library.js. DOM: cinema/library_ui.js. The Library button lives in the
-         existing "Watch Together" panel's header (next to Chat / Fullscreen / Close); one click on a movie
-         hands straight off to the SAME session/UI the "paste a link" flow already uses — no second player. */
-      this.library = new CinemaLibrary.Store({ self, notify: (t) => game.showMessage(t, 3400) });
-      this.library.setLink(this.link);
-      this.libraryUI = new CinemaLibraryUI.LibraryUI({
+         ONE central, Admin-controlled library for the whole game (not per-room/per-player any more — see
+         cinema/admin_library.js's file header for why this superseded the earlier My Library/Room Library
+         feature). Data/network: cinema/admin_library.js. DOM: cinema/admin_library_ui.js. The Library button
+         lives in the existing "Watch Together" panel's header (next to Chat / Fullscreen / Close); one click on
+         a movie hands straight off to the SAME session/UI the "paste a link" flow already uses — no second
+         player. It works the same whether or not this player is linked in co-op at all (it talks to the
+         backend directly, not over the co-op link). */
+      this.library = new CinemaAdminLibrary.Store({ notify: (t) => game.showMessage(t, 3400) });
+      this.libraryUI = new CinemaAdminLibraryUI.LibraryUI({
         library: this.library, self, stage: this.ui.stage,
-        getSession: () => this.session, getUI: () => this.ui, getLink: () => this.link,
+        getSession: () => this.session, getUI: () => this.ui,
         headerMount: this.ui.panel.querySelector(".cin-head"), headerAnchor: this.ui.panel.querySelector("#cin-chat-btn"),
       });
       // Whoever is watching gets a movie's own configured subtitles automatically and has their place in it
