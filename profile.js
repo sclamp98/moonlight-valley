@@ -140,13 +140,17 @@ const Boot = (() => {
   .trow { display: flex; gap: 8px; } .trow .tbtn { flex: 1; } .tnote { font-size: 12px; color: #d9bd8c; line-height: 1.35; }
   #menu-btn { position: fixed; top: 44px; left: 12px; z-index: 6; cursor: pointer; font: bold 12px 'Trebuchet MS', sans-serif; padding: 4px 9px; border-radius: 6px; border: 2px solid #3b2616; background: rgba(78,48,25,.92); color: #fde6b2; }
   #menu-btn:hover { background: #6b4326; }
+  .landing-header { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; }
+  .lh-logo { font-size: 30px; line-height: 1; }
+  .lh-links { display: flex; gap: 18px; }
+  .lh-links a { color: #fde6b2; text-decoration: none; font-size: 14px; opacity: .9; } .lh-links a:hover { opacity: 1; text-decoration: underline; }
   `;
   document.head.appendChild(css);
 
   const imgFor = (g) => `assets/${g === "female" ? "female" : "male"}_down.png`;
   const ago = (t) => { const m = Math.max(0, (Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? `${Math.floor(m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let el;
+  let el, mode = "classic";   // "classic" (today's full farm game) | "hub" (new landing page's "Play" -> Social Hub, see social.js)
 
   function start(profile) {
     CONFIG.PROFILE = { id: profile.id, name: profile.name, gender: profile.gender, created: profile.created };
@@ -158,6 +162,7 @@ const Boot = (() => {
     window.game = new Game();
     window.game.saveGame(true);
     addMenuButton();
+    if (mode === "hub" && typeof Social !== "undefined") Social.enterHub(window.game);
   }
   function addMenuButton() {
     const b = document.createElement("button"); b.id = "menu-btn"; b.textContent = "☰ Menu"; b.title = "Save and return to the title screen";
@@ -184,6 +189,29 @@ const Boot = (() => {
     else if (a === "reconnect") { await Profiles.reconnect(); screenHome(); }
     else if (a === "nofolder") { await Profiles.forgetFolder(); screenHome(); }
     else if (a === "import") el.querySelector("#imp").click();
+  }
+  // the very first screen: a plain landing page (header + Play) in front of the existing title/character-creation flow.
+  // "Play" and "Classic Farm Mode" both lead into the same Continue/New/Load screens below - only `mode` differs, read once in start().
+  function screenLanding() {
+    el.removeEventListener("click", onClick);
+    const goPlay = (chosen) => { mode = chosen; Profiles.initFolder().then(() => (Profiles.list.length ? screenHome() : screenNew())); };
+    shell(`<div class="landing-header">
+        <div class="lh-logo" title="Moonlight Valley">🌙</div>
+        <div class="lh-links"><a href="#" data-l="contact">Contact us</a><a href="#" data-l="faq">FAQ</a><a href="#" data-l="login">Login</a></div>
+      </div>
+      <div class="tcard" style="margin-top:64px">
+        <button class="tbtn" id="b-play" style="font-size:20px;padding:16px">▶ Play</button>
+        <button class="tbtn dim" id="b-classic">Classic Farm Mode<small>The full farm, exactly as before</small></button>
+      </div>`);
+    const $ = (s) => el.querySelector(s);
+    $("#b-play").onclick = () => goPlay("hub");
+    $("#b-classic").onclick = () => goPlay("classic");
+    // the header's links are placeholders for now - nothing behind them yet, so they just say so rather than doing nothing silently
+    el.querySelectorAll("[data-l]").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const t = { contact: "Contact us - coming soon.", faq: "FAQ - coming soon.", login: "Login - coming soon." }[a.dataset.l];
+      if (t) alert(t);
+    }));
   }
   function screenHome() {
     el.removeEventListener("click", onClick);
@@ -226,12 +254,13 @@ const Boot = (() => {
   }
 
   async function run() {
-    const auto = navigator.webdriver && !/[?&]menu/.test(location.search);
-    if (auto) { window.game = new Game(); return; } // tests / automation: straight in (default farmer, old single-slot key)
+    const qs = location.search, webdriver = navigator.webdriver;
+    const auto = webdriver && !/[?&](menu|landing)\b/.test(qs);
+    if (auto) { window.game = new Game(); return; } // tests / automation: straight in (default farmer, old single-slot key), exactly as before
     Profiles.migrate();
     el = document.createElement("div"); el.id = "title"; document.body.appendChild(el);
-    await Profiles.initFolder();
-    Profiles.list.length ? screenHome() : screenNew();
+    if (webdriver && /[?&]menu\b/.test(qs)) { await Profiles.initFolder(); Profiles.list.length ? screenHome() : screenNew(); return; }  // existing ?menu tests: unchanged, straight to the title screen
+    screenLanding();    // real players, and ?landing for this feature's own tests: the new landing page first
   }
   return { run, start };
 })();

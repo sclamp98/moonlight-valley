@@ -386,6 +386,7 @@ const HallKit = (() => {
       case "arcade1": if (typeof Arcade !== "undefined") Arcade.open(game); return;      // cinema/arcade.js: Whack-a-Mole, Memory Lights, How Fast?
       case "sit": game.sitHall(spot.slot); return;
       case "treadmill": if (game.inside.treadmill) game.inside.treadmill.mount(game); return;
+      case "piano": if (typeof Piano !== "undefined") Piano.open(game, spot); else say(spot.say || "Cosy."); return;   // cinema/piano.js: sit + a two-octave keyboard
       case "door": case "stairs": case "eat": case "bed": return HomeKit.act(game, spot);
       case "wardrobe": game.openWardrobeUI(); return;
       default: say(spot.say || "Cosy.");
