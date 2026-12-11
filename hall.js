@@ -29,20 +29,17 @@ const HallKit = (() => {
   const flatOf = (n, x, y, o = {}) => Object.assign({ n, x, y, flat: true, nocol: true }, o);
 
   /* ---------- how a farmer sits on each piece of furniture (art: assets/seat/*, built from seating_male_1_female_1.mp4 by tools/build_seating_assets.py) ----------
-     v   = "side" | "front" | "back"   which sitting pose to draw (seen from the side / facing us / back to us)
-     dir = for "side": which way each seat faces, one letter per seat of that piece, "R" or "L" (a 2-seat sofa: first seat R, second seat L = they face each other)
+     v = "front" | "back"   which sitting pose to draw (facing us / back to us) -- sideways poses are not used any more.
      Anything not listed here sits "front". To change a seat, edit its line - nothing else needs touching. */
   const SEAT_VIEW = {
     stool_red:    { v: "back" },                                   // the piano stool: back to us, facing the piano
     chair_dn:     { v: "front" }, chair_dn2: { v: "front" },       // dining table: facing us across the table (the table hides the legs)
-    sofa_teal:    { v: "side", dir: ["R", "L"] },                  // sofas: side-on, the two seats face each other
-    sofa_navy:    { v: "side", dir: ["R", "L"] },
-    armchair_a:   { v: "side", dir: ["R"] },                       // armchairs flank the sofa and face inward
-    armchair_b:   { v: "side", dir: ["L"] },
+    sofa_teal:    { v: "front" }, sofa_navy: { v: "front" },       // sofas: facing us
+    armchair_a:   { v: "front" }, armchair_b: { v: "front" },      // armchairs: facing us
     chair_gaming: { v: "back" },                                   // gaming chair: back to us, facing the screen
-    beanbag_red:  { v: "side", dir: ["R"] }, beanbag_green: { v: "side", dir: ["L"] },
+    beanbag_red:  { v: "front" }, beanbag_green: { v: "front" },
   };
-  const seatView = (name, si) => { const v = SEAT_VIEW[name] || { v: "front" }; return { v: v.v, flip: (v.dir ? v.dir[Math.min(si, v.dir.length - 1)] : "R") === "L" }; };
+  const seatView = (name) => ({ v: (SEAT_VIEW[name] || { v: "front" }).v, flip: false });
   const SEAT_DROP = 3;                                             // the sitter sinks 1 art pixel into the cushion
   const seatImgs = {};
   const seatImg = (spec) => { const im = seatImgs[spec.file] || (seatImgs[spec.file] = Object.assign(new Image(), { src: spec.file })); return ok(im) ? im : null; };

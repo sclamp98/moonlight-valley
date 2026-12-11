@@ -10,13 +10,15 @@
         no new room code, no map-generation skipped/changed) and hides farming-only HUD (health, energy,
         water-can, hotbar/inventory) with a single body class, the same technique hud.css already uses for
         the hotbar's "peek" state.
-     2. The Navigator panel: a small always-on list of the hall's points of interest (Piano, Arcade,
-        Treadmill, Cinema). Clicking one walks you there - if it's in a different room it uses the exact
-        same room-switch methods the game already uses for E-interactions (enterGaming/leaveGaming/
-        enterCinema), then positions you at that item's own interact spot once you arrive.
+     2. The Navigator: a single minimal "Fast Travel" button. Clicking it expands a short list of the
+        hall's points of interest (Piano, Arcade, Treadmill, Cinema); clicking a destination (or the
+        button again, or anywhere outside it) collapses it back down. Clicking a destination walks you
+        there - if it's in a different room it uses the exact same room-switch methods the game already
+        uses for E-interactions (enterGaming/leaveGaming/enterCinema), then positions you at that item's
+        own interact spot once you arrive.
    ========================================================== */
 const Social = (() => {
-  let active = false, panel = null;
+  let active = false, panel = null, toggleBtn = null, list = null, expanded = false;
 
   const ITEMS = [
     { id: "piano", label: "🎹 Piano", room: "home", act: "piano" },
@@ -30,27 +32,38 @@ const Social = (() => {
     const s = document.createElement("style"); s.id = "soc-css";
     s.textContent = `
     body.social-hub #health, body.social-hub #energy, body.social-hub #can-water, body.social-hub #hotbar { display: none !important; }
-    #soc-nav { position: fixed; top: 50%; right: 14px; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; gap: 6px;
-      background: rgba(20,14,8,.78); border: 2px solid #5a3c1e; border-radius: 10px; padding: 8px; }
-    #soc-nav .soc-title { color: #d9bd8c; font: bold 11px 'Trebuchet MS', sans-serif; text-align: center; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .04em; }
-    #soc-nav button { cursor: pointer; font: bold 13px 'Trebuchet MS', sans-serif; padding: 7px 12px; border-radius: 7px; border: 2px solid #3b2616;
+    #soc-nav { position: fixed; top: 50%; right: 14px; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    #soc-toggle { cursor: pointer; font: bold 13px 'Trebuchet MS', sans-serif; padding: 8px 13px; border-radius: 20px; border: 2px solid #3b2616;
+      background: rgba(20,14,8,.82); color: #f2c94c; box-shadow: 0 2px 0 #3b2616; white-space: nowrap; }
+    #soc-toggle:hover { filter: brightness(1.15); } #soc-toggle:active { transform: translateY(1px); box-shadow: none; }
+    #soc-list { display: flex; flex-direction: column; gap: 6px; background: rgba(20,14,8,.82); border: 2px solid #5a3c1e; border-radius: 10px; padding: 8px; }
+    #soc-list[hidden] { display: none; }
+    #soc-list button { cursor: pointer; font: bold 13px 'Trebuchet MS', sans-serif; padding: 7px 12px; border-radius: 7px; border: 2px solid #3b2616;
       background: #f2c94c; color: #3b2616; box-shadow: 0 2px 0 #3b2616; white-space: nowrap; }
-    #soc-nav button:hover { filter: brightness(1.08); } #soc-nav button:active { transform: translateY(1px); box-shadow: none; }
-    #soc-nav[hidden] { display: none; }
-    @media (max-width: 760px) { #soc-nav { top: auto; bottom: 86px; right: 8px; transform: none; } #soc-nav button { padding: 6px 9px; font-size: 12px; } }
+    #soc-list button:hover { filter: brightness(1.08); } #soc-list button:active { transform: translateY(1px); box-shadow: none; }
+    @media (max-width: 760px) { #soc-nav { top: auto; bottom: 86px; right: 8px; transform: none; } #soc-list button { padding: 6px 9px; font-size: 12px; } }
     `;
     document.head.appendChild(s);
   }
 
+  function setExpanded(v) {
+    expanded = v; if (list) list.hidden = !v;
+    if (toggleBtn) toggleBtn.textContent = v ? "✕ Close" : "🧭 Fast Travel";
+  }
+
   function buildNav(game) {
     panel = document.createElement("div"); panel.id = "soc-nav";
-    const title = document.createElement("div"); title.className = "soc-title"; title.textContent = "Around the house"; panel.appendChild(title);
+    toggleBtn = document.createElement("button"); toggleBtn.id = "soc-toggle"; toggleBtn.textContent = "🧭 Fast Travel";
+    toggleBtn.addEventListener("click", (e) => { e.stopPropagation(); setExpanded(!expanded); });
+    list = document.createElement("div"); list.id = "soc-list"; list.hidden = true;
     for (const it of ITEMS) {
       const b = document.createElement("button"); b.textContent = it.label;
-      b.addEventListener("click", () => goTo(game, it));
-      panel.appendChild(b);
+      b.addEventListener("click", (e) => { e.stopPropagation(); setExpanded(false); goTo(game, it); });
+      list.appendChild(b);
     }
+    panel.append(toggleBtn, list);
     document.body.appendChild(panel);
+    document.addEventListener("click", () => { if (expanded) setExpanded(false); });
   }
 
   function roomOf(game) { return (typeof Cinema !== "undefined" && Cinema.where) ? Cinema.where(game) : "out"; }

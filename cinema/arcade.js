@@ -193,6 +193,20 @@ const Arcade = (() => {
       }
       c.append(h, p, hs, row); grid.appendChild(c);
     }
+    // Tic-Tac-Toe: a separate little engine (cinema/tictactoe.js) with its own overlay/network - turn-based games
+    // don't fit this file's "simulate the same seed, compare a final score" model, so it isn't run through begin()/A.GAMES.
+    if (typeof TicTacToe !== "undefined") {
+      const c = document.createElement("div"); c.className = "gcard";
+      const h = document.createElement("h3"); h.textContent = "Tic-Tac-Toe"; const p = document.createElement("p"); p.textContent = "Classic 3-in-a-row. Play the computer, or challenge your partner.";
+      const row = document.createElement("div"); row.className = "row";
+      const solo = document.createElement("button"); solo.className = "pri"; solo.textContent = "Play solo"; solo.addEventListener("click", () => { close(); TicTacToe.startSolo(); });
+      row.appendChild(solo);
+      if (peer) {
+        const vs = document.createElement("button"); vs.textContent = `vs ${peer.name}`; vs.disabled = !here; vs.title = here ? "" : `${peer.name} needs to be in the Gaming Room`;
+        vs.addEventListener("click", () => { close(); TicTacToe.challenge(); }); row.appendChild(vs);
+      }
+      c.append(h, p, row); grid.appendChild(c);
+    }
     el.menu.appendChild(grid);
     const n = document.createElement("div"); n.className = "note"; n.id = "arc-note";
     n.textContent = note || (peer ? (here ? `${peer.name} is here. Challenge them to a head-to-head!` : (online() ? `${peer.name} isn't in the Gaming Room right now.` : "Your partner is offline — solo only.")) : "Link up with a partner (Co-op button) to play head-to-head.");

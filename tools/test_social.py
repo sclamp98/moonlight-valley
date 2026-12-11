@@ -45,19 +45,22 @@ with sync_playwright() as p:
         const hidden = id => getComputedStyle(document.getElementById(id)).display === 'none';
         return hidden('health') && hidden('energy') && hidden('can-water') && hidden('hotbar');
     }"""))
-    chk("the Navigator panel is visible with all 4 locations", pgA.eval_on_selector_all("#soc-nav button", "els => els.length") == 4)
+    chk("the Navigator is a single minimal 'Fast Travel' button (collapsed by default)", pgA.evaluate("() => !!document.getElementById('soc-toggle') && document.getElementById('soc-list').hidden"))
+    pgA.click("#soc-toggle")
+    chk("clicking it expands the 4 destinations", pgA.eval_on_selector_all("#soc-list button", "els => els.length") == 4 and pgA.evaluate("() => !document.getElementById('soc-list').hidden"))
     chk("controls hint no longer mentions farming-only actions (inventory/cook/travel)", pgA.evaluate("() => !/1-0|cook|travel|drop/i.test(document.getElementById('controls').textContent)"))
-    # Navigator: Piano (same room) -> Gaming Room (arcade) -> Cinema -> back
-    pgA.click('#soc-nav button:has-text("Piano")'); pgA.wait_for_timeout(300)
+    # Navigator: Piano (same room) -> Gaming Room (arcade) -> Cinema -> back; it should re-collapse itself after each pick
+    pgA.click('#soc-list button:has-text("Piano")'); pgA.wait_for_timeout(300)
+    chk("picking a destination collapses the list again", pgA.evaluate("() => document.getElementById('soc-list').hidden"))
     chk("Navigator: Piano puts you right next to the piano act spot", pgA.evaluate("""() => {
         const sp = game.homeRoom.spots.find(s => s.act === 'piano');
         return Math.abs((game.player.x + game.player.w/2) - (sp.x + sp.w/2)) < 60;
     }"""))
-    pgA.click('#soc-nav button:has-text("Arcade")'); pgA.wait_for_timeout(1500)
+    pgA.click("#soc-toggle"); pgA.click('#soc-list button:has-text("Arcade")'); pgA.wait_for_timeout(1500)
     chk("Navigator: Arcade switches to the Gaming Room", pgA.evaluate("() => !!(game.inside && game.inside.isGaming)"))
-    pgA.click('#soc-nav button:has-text("Cinema")'); pgA.wait_for_timeout(1500)
+    pgA.click("#soc-toggle"); pgA.click('#soc-list button:has-text("Cinema")'); pgA.wait_for_timeout(1500)
     chk("Navigator: Gaming Room -> Cinema routes correctly (two-hop, via the hall)", pgA.evaluate("() => typeof Cinema !== 'undefined' && Cinema.where(game) === 'cinema'"))
-    pgA.click('#soc-nav button:has-text("Piano")'); pgA.wait_for_timeout(1500)
+    pgA.click("#soc-toggle"); pgA.click('#soc-list button:has-text("Piano")'); pgA.wait_for_timeout(1500)
     chk("Navigator: Cinema -> Piano routes back to the hall (two-hop) and lands at the piano", pgA.evaluate("""() => {
         if (!(game.inside && game.inside.isMainHall)) return false;
         const sp = game.homeRoom.spots.find(s => s.act === 'piano');
@@ -67,6 +70,7 @@ with sync_playwright() as p:
     pgA.keyboard.press("e"); pgA.wait_for_timeout(300)
     chk("E at the piano sits you down and opens the keyboard", pgA.evaluate("() => !!game.seated && typeof Piano !== 'undefined' && Piano.isOpen"))
     chk("piano panel has playable keys", pgA.eval_on_selector_all("#pno-panel .pno-key", "els => els.length") == 24)
+    chk("the piano keyboard is a small, minimal strip (not a big closeup overlay)", pgA.eval_on_selector("#pno-panel", "el => el.getBoundingClientRect().width") < 420)
     pgA.keyboard.down("s"); pgA.wait_for_timeout(120); pgA.keyboard.up("s")
     chk("pressing a note key does not stand you back up (keys intercepted, not read as WASD movement)", pgA.evaluate("() => !!game.seated && Piano.isOpen"))
     pgA.keyboard.press("Escape"); pgA.wait_for_timeout(250)
@@ -100,6 +104,7 @@ with sync_playwright() as p:
     pgB.wait_for_timeout(1500)
     chk("Social.enterHub() lands in the Main Hall from a cold Game() too", pgB.evaluate("() => !!(game.inside && game.inside.isMainHall)"))
     chk("calling enterHub twice is a harmless no-op (idempotent)", pgB.evaluate("() => { Social.enterHub(game); return Social.active; }"))
+    chk("sideways sitting has been removed everywhere: every seated chair/sofa/bed now sits only 'front' or 'back'", pgB.evaluate("""() => game.homeRoom.seats.every(s => s.view.v === 'front' || s.view.v === 'back') && game.gamingRoom.seats.every(s => s.view.v === 'front' || s.view.v === 'back')"""))
     pgB.close()
 
     b.close()

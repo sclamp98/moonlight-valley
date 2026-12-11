@@ -50,16 +50,17 @@ const Piano = (() => {
     if (document.getElementById("pno-css")) return;
     const s = document.createElement("style"); s.id = "pno-css";
     s.textContent = `
-    #pno-panel { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; padding: 10px 12px 8px;
-      background: linear-gradient(180deg,#2b1d10,#1a1209); border: 2px solid #5a3c1e; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    #pno-panel { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 60; display: flex; padding: 5px 6px 4px;
+      background: linear-gradient(180deg,#2b1d10,#1a1209); border: 2px solid #5a3c1e; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.45); opacity: .92; transition: opacity .15s; }
+    #pno-panel:hover, #pno-panel:focus-within { opacity: 1; }
     #pno-panel[hidden] { display: none; }
-    #pno-panel .pno-key { width: 30px; height: 84px; background: #fff8e8; border: 1px solid #3b2616; border-radius: 0 0 4px 4px; cursor: pointer;
-      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font: bold 11px 'Trebuchet MS', sans-serif; color: #3b2616; user-select: none; touch-action: none; }
-    #pno-panel .pno-key.b { width: 20px; height: 54px; margin: 0 -11px; background: #241a12; color: #e8d3a4; border-radius: 0 0 3px 3px; z-index: 2; }
+    #pno-panel .pno-key { width: 15px; height: 42px; background: #fff8e8; border: 1px solid #3b2616; border-radius: 0 0 3px 3px; cursor: pointer;
+      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px; font: bold 8px 'Trebuchet MS', sans-serif; color: #3b2616; user-select: none; touch-action: none; }
+    #pno-panel .pno-key.b { width: 10px; height: 27px; margin: 0 -6px; background: #241a12; color: #e8d3a4; border-radius: 0 0 2px 2px; z-index: 2; }
     #pno-panel .pno-key.down { background: #f2c94c; }
     #pno-panel .pno-key.b.down { background: #a8693a; }
-    #pno-hint { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 60; color: #fde6b2; font: bold 12px 'Trebuchet MS', sans-serif;
-      background: rgba(20,14,8,.75); padding: 5px 12px; border-radius: 8px; white-space: nowrap; }
+    #pno-hint { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 60; color: #fde6b2; font: bold 11px 'Trebuchet MS', sans-serif;
+      background: rgba(20,14,8,.7); padding: 4px 10px; border-radius: 7px; white-space: nowrap; }
     #pno-hint[hidden] { display: none; }
     `;
     document.head.appendChild(s);
