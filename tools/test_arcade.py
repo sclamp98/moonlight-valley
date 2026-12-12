@@ -87,8 +87,10 @@ RBOT = """(ms)=>{ window.__rt=ms; if(window.__rb) return; window.__armed=false; 
   if(window.__rt>=0){ if(go&&!window.__armed){ window.__armed=true; setTimeout(()=>rx.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})), window.__rt); } if(!go) window.__armed=false; } },4); }"""
 
 def open_machine(w):
-    w.ev("(()=>{const s=game.gamingRoom.spots.find(s=>s.act==='arcade1'); game.player.x=s.cx-15; game.player.y=s.cy-5})()"); w.wait(350)
-    w.key("e"); return w.until("Arcade.isOpen", 4000)
+    # the blue cabinet (arcade1) now opens LittleJSArcade instead (hall.js) -- Arcade.js itself is unreachable from
+    # any cabinet today but still fully wired/tested here directly, in case it's put back on a cabinet later
+    w.ev("Arcade.open(game)"); w.wait(350)
+    return w.until("Arcade.isOpen", 4000)
 def stt(w): return w.ev("(()=>{const s=Arcade._state(); return {open:s.open, m:s.match&&{g:s.match.game,seed:s.match.seed,phase:s.match.phase,n:s.match.n,first:s.match.first,p1:s.match.p1,verdict:s.match.verdict,my:s.match.myRes,peer:s.match.peerRes,away:s.match.away,live:s.match.live,void:s.match.voidWhy}, run:s.run}})()")
 def txt(w, sel): return w.ev("(s)=>{const e=document.querySelector(s); return e?e.textContent:null}", sel)
 def chips(w): return w.ev("[...document.querySelectorAll('#arc-board .chip')].map(c=>({t:c.textContent, lead:c.classList.contains('lead'), away:c.classList.contains('away')}))")
@@ -114,11 +116,16 @@ try:
         A.ev("game.passDoor('gaming')"); A.wait(500)
         ok, _, _ = connect(A, B); chk("real co-op link opens between the two browsers", ok)
         B.ev("game.passDoor('gaming')"); chk("both players are in the Gaming Room (each sees the other there)", A.until("Cinema.remote && Cinema.remote.where==='gaming'", 6000) and B.until("Cinema.remote && Cinema.remote.where==='gaming'", 6000))
-        # ---------- opening the machine, solo screens, controls frozen ----------
+        # ---------- the blue cabinet itself now opens LittleJSArcade, not this menu (see hall.js) ----------
         A.ev("(()=>{const s=game.gamingRoom.spots.find(s=>s.act==='arcade1'); game.player.x=s.cx-15; game.player.y=s.cy-5})()"); A.wait(350)
         chk("walking up to the blue cabinet offers 'Play Arcade'", "Play Arcade" in txt(A, "#hint"), txt(A, "#hint"))
-        A.key("e"); chk("E opens the arcade menu", A.until("Arcade.isOpen", 3000) and A.ev("document.querySelectorAll('#arc .gcard').length")==3)
-        chk("menu lists all three games with high-score lines", all(n in txt(A, "#arc-menu") for n in ("Whack-a-Mole", "Memory Lights", "How Fast?")))
+        A.key("e"); chk("E at the blue cabinet now opens LittleJSArcade (its new content), not this menu", A.until("typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen", 3000))
+        A.ev("LittleJSArcade.close()"); A.wait(200)
+        # ---------- Arcade.js's own menu + co-op mini-games aren't reachable from any cabinet any more, but the
+        # code still ships (in case it goes on a cabinet again later) -- opened directly here so it stays covered ----------
+        A.ev("Arcade.open(game)")
+        chk("Arcade.open() opens the menu", A.until("Arcade.isOpen", 3000) and A.ev("document.querySelectorAll('#arc .gcard').length")==4)
+        chk("menu lists all four games with high-score lines", all(n in txt(A, "#arc-menu") for n in ("Whack-a-Mole", "Memory Lights", "How Fast?", "Tic-Tac-Toe")))
         p0 = A.ev("({x:game.player.x,y:game.player.y,hp:game.sel})")
         for k in ["w","a","s","d","ArrowUp","ArrowLeft","1","2","i","c","q"]: A.pg.keyboard.press(k)
         A.wait(250)

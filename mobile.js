@@ -142,7 +142,7 @@
   const portrait = () => window.innerHeight > window.innerWidth;
   function sync() {
     const g = window.game, b = document.body.classList;
-    const away = !g || vis("title") || b.contains("arc-open") || b.contains("ngx-open") || vis("coop-panel") || vis("cin-panel") || vis("gameover");
+    const away = !g || vis("title") || b.contains("arc-open") || b.contains("ngx-open") || b.contains("ljsx-open") || vis("coop-panel") || vis("cin-panel") || vis("gameover");   // ljsx-open: cinema/littlejs_arcade.js's blue-cabinet overlay
     const panel = !!(g && g.uiMode);
     root.classList.toggle("mv-away", away);
     root.classList.toggle("mv-panel", panel && !away);

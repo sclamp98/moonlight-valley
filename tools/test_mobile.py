@@ -110,9 +110,13 @@ try:
         htxt = ev(pg, "document.getElementById('hint').textContent")
         chk("prompt reads as a tap, not 'Press E'", "Play Arcade" in htxt and "Press E" not in htxt, htxt)
         pg.screenshot(path=f"{out}/m_landscape_prompt.png")
-        tap(pg, "#mv-act"); chk("Interact button opens the arcade", until(pg, "Arcade.isOpen", 3000))
+        tap(pg, "#mv-act"); chk("Interact button opens the arcade (now the LittleJS Arcade)", until(pg, "typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen", 3000))
         chk("touch controls step aside while the arcade is open", rect(pg, "#mv-joy") is None)
         pg.screenshot(path=f"{out}/m_arcade_menu.png")
+        ev(pg, "LittleJSArcade.close()"); pg.wait_for_timeout(200)
+        # cinema/arcade.js's own touch-driven mini-games aren't reachable from the cabinet any more, but the
+        # code still ships (in case it's put back on a cabinet later), so it's opened directly here to stay covered
+        ev(pg, "Arcade.open(game)"); until(pg, "Arcade.isOpen", 3000); pg.wait_for_timeout(200)
         # three games by touch
         def solo(g):
             sx, sy = center(pg, f"#arc button[data-solo={g}]"); touch(pg, "touchStart", [(sx, sy)]); touch(pg, "touchEnd", []); pg.wait_for_timeout(300)

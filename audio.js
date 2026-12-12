@@ -299,7 +299,7 @@ const MVAudio = (() => {
   }
   function cinemaPlaying() { try { return hasCinema() && !!(Cinema.session && Cinema.session.active && Cinema.session.joined && Cinema.session.localState === "playing"); } catch (_) { return false; } }
 
-  let prev = { ui: null, fade: null, phase: null, day: null, scene: null, link: null, cinePlay: false, arc: false, ngx: false, inside: undefined };
+  let prev = { ui: null, fade: null, phase: null, day: null, scene: null, link: null, cinePlay: false, arc: false, ngx: false, ljx: false, inside: undefined };
   const linkSeen = new WeakSet();
   function attachLink(L) {
     if (!L || typeof L.on !== "function" || linkSeen.has(L)) return; linkSeen.add(L);
@@ -398,9 +398,10 @@ const MVAudio = (() => {
     const g = window.game; if (!g || !g.player || !ac) return;
     tickCount++;
     hookCinema(); if (hasCinema()) attachLink(Cinema.link); attachArcade();
-    const body = document.body.classList, arc = body.contains("arc-open"), ngx = body.contains("ngx-open");
+    const body = document.body.classList, arc = body.contains("arc-open"), ngx = body.contains("ngx-open"), ljx = body.contains("ljsx-open");   // ljsx-open: cinema/littlejs_arcade.js's blue-cabinet overlay
     if (arc !== prev.arc) { play(arc ? "arcade_on" : "arcade_off"); prev.arc = arc; }
     if (ngx !== prev.ngx) { play(ngx ? "arcade_on" : "arcade_off"); prev.ngx = ngx; }
+    if (ljx !== prev.ljx) { play(ljx ? "arcade_on" : "arcade_off"); prev.ljx = ljx; }
     // panels / inventory
     const ui = g.uiMode || null;
     if (ui !== prev.ui) { if (ui === "inventory") play("bag_open"); else if (!ui && prev.ui === "inventory") play("bag_close"); else if (ui && ui !== "dialog" && ui !== "confirm") play("panel_open"); else if (!ui && prev.ui && prev.ui !== "dialog") play("panel_close"); else if (ui === "dialog") play("dialog"); prev.ui = ui; }
@@ -423,7 +424,7 @@ const MVAudio = (() => {
     // ducking: no music/ambience while a cinema video plays; music dips while an arcade game is open (effects stay clear)
     const cp = cinemaPlaying(); prev.cinePlay = cp;
     const t = ac.currentTime, d = (p, v, tc) => p.setTargetAtTime(v, t, tc);
-    d(G.musicDuck.gain, cp ? 0 : arc || ngx ? 0.45 : 1, cp ? 0.6 : 0.8); d(G.ambDuck.gain, cp ? 0 : 1, 0.6); d(G.sfxDuck.gain, cp ? 0.55 : 1, 0.3);
+    d(G.musicDuck.gain, cp ? 0 : arc || ngx || ljx ? 0.45 : 1, cp ? 0.6 : 0.8); d(G.ambDuck.gain, cp ? 0 : 1, 0.6); d(G.sfxDuck.gain, cp ? 0.55 : 1, 0.3);
     // ambience
     if (running()) { ambInit(); const out = !g.inside, band = timeBand(g), rain = typeof g.raining === "boolean" ? g.raining : false;
       setAmbience({ outdoor: out ? 1 : 0.15, rain: rain ? (out ? 1 : 0.3) : 0, hum: g.inside && g.inside.isGaming ? 1 : g.inside && !g.inside.isCinema ? 0.25 : 0, birds: out && (band === "morning" || band === "day") && !rain, crickets: out && (band === "evening" || band === "night") && !rain }); }

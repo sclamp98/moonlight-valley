@@ -140,9 +140,9 @@ try:
         at(pg, "arcade2"); key(pg, "e"); until(pg, "NeoGeo.isOpen"); key(pg, "i")
         chk("I does not open the inventory over the Neo Geo cabinet", ev(pg, "game.uiMode") is None)
         key(pg, "Escape")
-        at(pg, "arcade1"); key(pg, "e"); chk("the other cabinet still opens the mini-game menu", until(pg, "Arcade.isOpen", 3000)); key(pg, "i")
-        chk("I does not open the inventory over the mini-games", ev(pg, "game.uiMode") is None)
-        key(pg, "Escape"); until(pg, "!Arcade.isOpen")
+        at(pg, "arcade1"); key(pg, "e"); chk("the blue cabinet now opens the LittleJS Arcade instead", until(pg, "typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen", 3000)); key(pg, "i")
+        chk("I does not open the inventory over the LittleJS Arcade", ev(pg, "game.uiMode") is None)
+        key(pg, "Escape"); until(pg, "!LittleJSArcade.isOpen")
         # leaving the room while open closes it
         at(pg, "arcade2"); key(pg, "e"); until(pg, "NeoGeo.isOpen"); ev(pg, "game.passDoor('gamingBack')")
         chk("changing room closes the cabinet cleanly", not ev(pg, "NeoGeo.isOpen") and ev(pg, "game.inside===game.homeRoom"))

@@ -169,6 +169,7 @@ const Cinema = (() => {
   const cin = {
     things() { return []; },                                   // extra draw-list items for the room (emotes hook in here)
     self, link: null, session: null, ui: null, remote: null, screenRect: null, room: null, _inCin: false, _posAt: 0,
+    hallScreenRect: null,   // set by hall.js while standing in the Main Hall: lets the Hall TV show the same joined video the dedicated Cinema room does
     ensure(game) {
       if (this.ui) return this;
       self.name = CONFIG.PLAYER_NAME || "Farmer"; self.gender = CONFIG.PLAYER_CHARACTER === "female" ? "female" : "male";
@@ -267,7 +268,13 @@ const Cinema = (() => {
       if (inCin !== this._inCin) { this._inCin = inCin; inCin ? this.onEnter(game) : this.onLeave(game); }
       if (this.remote) this.remote.step(dt);
       this.sendPos();
-      if (!inCin) this.ui.placeScreen(null, false);
+      if (!inCin) {
+        // the Hall TV (hall.js) opens this same panel/session without the player leaving the Hall; when it's done
+        // so, hallScreenRect is a real glass rect over that TV prop and we treat a joined session exactly like the
+        // dedicated Cinema room does. Everywhere else hallScreenRect stays null, so this is identical to before.
+        const i = this.session.info();
+        this.ui.placeScreen(this.hallScreenRect || null, !!(this.hallScreenRect && i.joined));
+      }
     },
     onEnter(game) {
       const i = this.session.info();

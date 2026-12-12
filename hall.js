@@ -21,6 +21,7 @@ const HallKit = (() => {
   for (const n of Object.keys(HALL_ART.static)) img[n] = Object.assign(new Image(), { src: `assets/hall/${n}.png` });
   for (const n of Object.keys(HALL_ART.anim)) img["a_" + n] = Object.assign(new Image(), { src: `assets/hall/a_${n}.png` });
   const dim = (n) => HALL_ART.static[n] || HALL_ART.anim[n];
+  const TV_GLASS = { x: 140 + 5, y: 98 - 51 + 4, w: 56, h: 34 };  // "tv_news" is 65x51 (hallart.js); this is its screen area, art px, same inset as cinema/art.js's tv_stand.screen
 
   /* ---------- scenery description helpers ---------- */
   // it(name, x, bottom, opts): x = left edge, bottom = where the piece touches the floor (art px).  Default collider = the lower part of the sprite.
@@ -211,7 +212,7 @@ const HallKit = (() => {
       it("piano", 70, 100, { col: [1, 22, 61, 22], act: "piano", label: "Piano", prompt: "Play a tune", say: "You plink out a few notes. Lovely." }),
       wallOf("window_yellow", 79, 14),
       it("stool_red", 89, 124, { col: [3, 8, 19, 10], seat: [12], hip: 5 }),
-      it("tv_console", 140, 98, { anim: true, n: "tv_news", col: [1, 28, 63, 22], act: "tv", label: "Television", prompt: "Watch TV", say: "The evening news is on. Nothing about the farm, thankfully." }),
+      it("tv_console", 140, 98, { anim: true, n: "tv_news", col: [1, 28, 63, 22], act: "hall_tv", label: "Television", prompt: "Watch Together" }),
       wallOf("clock", 161, 20),
       it("fireplace", 212, 98, { anim: true, col: [0, 22, 55, 25], act: "fire", label: "Fireplace", prompt: "Warm your hands", say: "A cosy, crackling fire." }),
       wallOf("painting", 218, 22),
@@ -262,7 +263,7 @@ const HallKit = (() => {
       it("speaker", 113, 100, { col: [2, 24, 17, 16] }),
       it("tv_night", 140, 100, { anim: true, col: [1, 28, 63, 22], act: "tv", label: "Big TV", prompt: "Look", say: "The big screen is showing a game demo on loop." }),
       it("console_white", 211, 96, { col: [1, 4, 20, 7] }),
-      it("arcade_blue", 240, 100, { anim: true, col: [2, 30, 27, 27], act: "arcade1", label: "Arcade cabinet", prompt: "Play Arcade" }),
+      it("arcade_blue", 240, 100, { anim: true, col: [2, 30, 27, 27], act: "arcade1", label: "LittleJS Arcade cabinet", prompt: "Play Arcade" }),
       it("arcade_red", 274, 100, { anim: true, col: [2, 30, 27, 27], act: "arcade2", label: "Neo Geo cabinet", prompt: "Play Arcade" }),
       it("server", 310, 100, { anim: true, col: [2, 28, 25, 25] }),
       it("aquarium", 342, 100, { anim: true, col: [1, 20, 41, 24], act: "fish", label: "Aquarium", prompt: "Watch the fish", say: "Little fish drifting by. Very relaxing." }),
@@ -380,10 +381,11 @@ const HallKit = (() => {
       case "gaming": game.enterGaming(); return;
       case "mainhall": game.leaveGaming(); return;
       case "arcade2": if (typeof NeoGeo !== "undefined") NeoGeo.open(game); return;                  // cinema/neogeo.js: Neo Geo game picker + emulator hand-off
-      case "arcade1": if (typeof Arcade !== "undefined") Arcade.open(game); return;      // cinema/arcade.js: Whack-a-Mole, Memory Lights, How Fast?
+      case "arcade1": if (typeof LittleJSArcade !== "undefined") LittleJSArcade.open(game); return;  // cinema/littlejs_arcade.js: the LittleJS Arcade (50+ games)
       case "sit": game.sitHall(spot.slot); return;
       case "treadmill": if (game.inside.treadmill) game.inside.treadmill.mount(game); return;
       case "piano": if (typeof Piano !== "undefined") Piano.open(game, spot); else say(spot.say || "Cosy."); return;   // cinema/piano.js: sit + a two-octave keyboard
+      case "hall_tv": if (typeof Cinema !== "undefined") Cinema.ui.open(); return;   // cinema/room.js: the same "Watch Together" library + co-op panel the Cinema room opens, right here in the Hall
       case "door": case "stairs": case "eat": case "bed": return HomeKit.act(game, spot);
       case "wardrobe": game.openWardrobeUI(); return;
       default: say(spot.say || "Cosy.");
@@ -480,11 +482,20 @@ const HallKit = (() => {
       FP.drawLighting(ctx, cam, room.isGaming ? 12 : Math.max(this.time, 6), room.isGaming ? "sun" : (this.weather === "storm" ? "cloud" : this.weather), lights);
       this.ui.drawPopups(ctx, cam); this.ui.drawFloaters(ctx, cam);
       ctx.restore();
+      // the Hall TV's glass, in CSS px — lets cinema/room.js lay the "Watch Together" video over it, same as the dedicated Cinema room's own TV
+      if (typeof Cinema !== "undefined") {
+        if (room.isMainHall) {
+          const gx = TV_GLASS.x * S - cam.x, gy = TV_GLASS.y * S - cam.y, gw = TV_GLASS.w * S, gh = TV_GLASS.h * S;
+          const z = this.hZoom, cv = this.canvas.getBoundingClientRect();
+          Cinema.hallScreenRect = { x: cv.left + gx * z, y: cv.top + gy * z, w: gw * z, h: gh * z };
+        } else if (Cinema.hallScreenRect) Cinema.hallScreenRect = null;   // Gaming Room etc: the Hall TV isn't here, don't show its video
+      }
     },
   });
   wrap("updateInside", function (o, dt) {
     if (this.tm && !(this.inside && this.inside.isGaming)) this.tm = null;
     if (this.seated && !(this.inside && this.inside.isHall)) this.seated = null;       // never stay "on the treadmill" after leaving the Gaming Room by any route
+    if (typeof Cinema !== "undefined" && Cinema.hallScreenRect && !(this.inside && this.inside.isMainHall)) Cinema.hallScreenRect = null;   // left the Hall entirely (e.g. back to the farm): don't leave the "Watch Together" video floating over nothing
     return this.inside && this.inside.isHall ? this.updateHallRoom(dt) : o.call(this, dt);
   });
   wrap("bedPress", function (o, slot) { if (this.fade) return; return o.call(this, slot); });   // no re-triggering while the night / morning fade is running

@@ -63,11 +63,15 @@ try:
         # --- footsteps by surface ---
         clear(pg); pg.keyboard.down("d"); pg.wait_for_timeout(900); pg.keyboard.up("d")
         l = logs(pg); chk("walking in the Gaming Room plays tile footsteps at a walking rhythm (2-6 steps in 0.9 s)", 2 <= l.count("step_tile") <= 6, str(l))
-        # --- arcade ---
+        # --- arcade: the blue cabinet now opens the LittleJS Arcade, not cinema/arcade.js's menu ---
         ev(pg, "(a)=>{const s=game.gamingRoom.spots.find(s=>s.act===a); game.player.x=s.cx-15; game.player.y=s.cy-5}", "arcade1"); pg.wait_for_timeout(300); clear(pg)
-        key(pg, "e", 700); l = logs(pg); chk("arcade machine switch-on sound", "arcade_on" in l and until(pg, "Arcade.isOpen", 2000), str(l))
-        chk("music dips while the arcade is open so effects stay clear", until(pg, "MVAudio._state().duck<0.6", 3000), str(st(pg)))
-        clear(pg); pg.click("#arc button[data-solo=whack]"); pg.wait_for_timeout(300); l = logs(pg); chk("arcade menu selection sound", "menu_select" in l, str(l))
+        key(pg, "e", 700); l = logs(pg); chk("arcade machine switch-on sound (now via the LittleJS Arcade's ljsx-open hook)", "arcade_on" in l and until(pg, "typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen", 2000), str(l))
+        chk("music dips while the LittleJS Arcade is open so effects stay clear", until(pg, "MVAudio._state().duck<0.6", 3000), str(st(pg)))
+        ev(pg, "LittleJSArcade.close()"); pg.wait_for_timeout(300)
+        # cinema/arcade.js's own menu + Whack-a-Mole sound effects aren't reachable from any cabinet any more, but
+        # the code still ships (in case it's put back on a cabinet later), so it's opened directly here to stay covered
+        clear(pg); ev(pg, "Arcade.open(game)"); until(pg, "Arcade.isOpen", 2000); pg.wait_for_timeout(300); clear(pg)
+        pg.click("#arc button[data-solo=whack]"); pg.wait_for_timeout(300); l = logs(pg); chk("arcade menu selection sound", "menu_select" in l, str(l))
         until(pg, "document.querySelectorAll('#arc .hole').length===9", 4000); pg.wait_for_timeout(3800)
         for _ in range(30):
             i = ev(pg, "[...document.querySelectorAll('#arc .hole')].findIndex(h=>h.classList.contains('up'))")
