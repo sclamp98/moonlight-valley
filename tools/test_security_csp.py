@@ -32,9 +32,23 @@ with sync_playwright() as p:
         pg.evaluate("Cinema.ui.close(); Cinema.ui.openCoop()"); pg.wait_for_timeout(300)
         pg.evaluate("Cinema.ui.closeCoop(); Arcade.open()"); pg.wait_for_timeout(500)
         pg.evaluate("Arcade.close(); NeoGeo.open()"); pg.wait_for_timeout(800)
+        # NeoGeo's own iframe (fr.srcdoc) is only ever created once a ROM is actually picked -- just opening the
+        # picker UI (above) never builds it, so a frame-src CSP problem there would go completely unnoticed
+        # unless a ROM is really loaded here, under the real production headers.
+        open("/tmp/csp_test_rom.zip", "wb").write(b"PK\x03\x04hello")
+        pg.set_input_files("#ngx-file", "/tmp/csp_test_rom.zip")
+        pg.wait_for_function("!!document.querySelector('#ngx iframe')", timeout=5000)
+        pg.wait_for_timeout(500)
         pg.evaluate("NeoGeo.close()")
+        # LittleJSArcade's iframe navigates to a real same-origin page (fr.src = 'arcade-littlejs/index.html'),
+        # which is exactly what a frame-src policy missing 'self' blocks -- exercised fully here, iframe and all.
+        pg.evaluate("LittleJSArcade.open(window.game)")
+        pg.wait_for_function("typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen && !!document.querySelector('#ljsx-screen iframe')", timeout=5000)
+        pg.wait_for_timeout(1000)
+        ok(pg.evaluate("document.getElementById('ljsx-boot').hidden"), "LittleJS Arcade's iframe actually finished loading (not blocked)")
+        pg.evaluate("LittleJSArcade.close()"); pg.wait_for_timeout(300)
         pg.evaluate("new Audio(); void 0"); pg.wait_for_timeout(300)
-        v = pg.evaluate("window.__v"); ok(not v, "no CSP violations while playing + opening cinema / co-op / arcade / NeoGeo", v[:3])
+        v = pg.evaluate("window.__v"); ok(not v, "no CSP violations while playing + opening cinema / co-op / arcade / NeoGeo (ROM loaded) / LittleJS Arcade", v[:3])
         ok(not [l for l in logs if l.startswith("PAGEERR")], "no JavaScript errors", [l for l in logs if l.startswith("PAGEERR")][:2])
         if mobile == 0:
             print("== negative control: the policy really blocks injected script")
