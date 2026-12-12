@@ -1,14 +1,38 @@
 """python3 tools/test_security_csp.py  — the game must run with the production security headers from vercel.json (no CSP violations),
-and the policy must really block injected inline script."""
-import http.server, json, os, socketserver, sys, threading
+and the policy must really block injected inline script.
+
+Applies vercel.json's "source" path matching for real (every rule whose source matches the request path is
+applied, in array order, later rules overwriting a same-named header from an earlier one) -- Vercel's own
+documented merge behavior. A naive test that just slapped the FIRST rule's headers on every single request would
+never exercise a later, path-specific rule (like the arcade-littlejs override below) at all."""
+import http.server, json, os, re, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-VJ = json.load(open(os.path.join(ROOT, "vercel.json"))); HDR = {h["key"]: h["value"] for h in VJ["headers"][0]["headers"]}
+VJ = json.load(open(os.path.join(ROOT, "vercel.json"))); RULES = VJ["headers"]
+
+
+def src_to_re(src):
+    # vercel.json "source" globs as used in this project: "/(.*)" (already a valid regex), "/cinema-sw.js"
+    # (a literal path), "/arcade-littlejs/(.*)" (prefix + regex) -- all handled by anchoring whatever's given.
+    return re.compile("^" + src + "$")
+
+
+COMPILED = [(src_to_re(r["source"]), {h["key"]: h["value"] for h in r["headers"]}) for r in RULES]
+
+
+def headers_for(path):
+    path = path.split("?", 1)[0]
+    out = {}
+    for rx, hdrs in COMPILED:
+        if rx.match(path): out.update(hdrs)
+    return out
+
+
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def log_message(s, *a): pass
     def end_headers(s):
-        for k, v in HDR.items(): s.send_header(k, v)
+        for k, v in headers_for(s.path).items(): s.send_header(k, v)
         s.send_header("Cache-Control", "no-store"); super().end_headers()
 srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), H); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -28,6 +52,9 @@ with sync_playwright() as p:
         if mobile == 0:
             ok("default-src 'self'" in (r.headers.get("content-security-policy") or ""), "index.html is served with the policy")
             ok(r.headers.get("x-content-type-options") == "nosniff" and r.headers.get("x-frame-options") == "DENY" and "max-age" in r.headers.get("strict-transport-security", ""), "nosniff, X-Frame-Options and HSTS present")
+            r2 = pg.request.get(f"{BASE}/arcade-littlejs/index.html")
+            ok(r2.headers.get("x-frame-options") == "SAMEORIGIN" and "frame-ancestors 'self'" in (r2.headers.get("content-security-policy") or ""),
+               "arcade-littlejs/* overrides X-Frame-Options/frame-ancestors so our own page can embed it", dict(r2.headers))
         pg.evaluate("Cinema.ensure(window.game); Cinema.ui.open()"); pg.wait_for_timeout(300)
         pg.evaluate("Cinema.ui.close(); Cinema.ui.openCoop()"); pg.wait_for_timeout(300)
         pg.evaluate("Cinema.ui.closeCoop(); Arcade.open()"); pg.wait_for_timeout(500)
@@ -44,8 +71,15 @@ with sync_playwright() as p:
         # which is exactly what a frame-src policy missing 'self' blocks -- exercised fully here, iframe and all.
         pg.evaluate("LittleJSArcade.open(window.game)")
         pg.wait_for_function("typeof LittleJSArcade!=='undefined' && LittleJSArcade.isOpen && !!document.querySelector('#ljsx-screen iframe')", timeout=5000)
-        pg.wait_for_timeout(1000)
-        ok(pg.evaluate("document.getElementById('ljsx-boot').hidden"), "LittleJS Arcade's iframe actually finished loading (not blocked)")
+        # the iframe's own 'load' event fires even when the navigation itself was blocked (X-Frame-Options /
+        # frame-ancestors show their own "This content is blocked" page, which still counts as "loaded") -- so the
+        # only real proof is that the ACTUAL bundle's content made it inside, not just that boot-hidden flipped.
+        try:
+            pg.frame_locator("#ljsx-screen iframe").locator(".card[data-file]").first.wait_for(state="attached", timeout=6000)
+            got_real_content = pg.frame_locator("#ljsx-screen iframe").locator(".card[data-file]").count() > 5
+        except Exception:
+            got_real_content = False
+        ok(got_real_content, "LittleJS Arcade's iframe actually loaded the real bundle (game grid rendered), not blocked")
         pg.evaluate("LittleJSArcade.close()"); pg.wait_for_timeout(300)
         pg.evaluate("new Audio(); void 0"); pg.wait_for_timeout(300)
         v = pg.evaluate("window.__v"); ok(not v, "no CSP violations while playing + opening cinema / co-op / arcade / NeoGeo (ROM loaded) / LittleJS Arcade", v[:3])
