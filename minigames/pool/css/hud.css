@@ -1,0 +1,33 @@
+/* Moonlight Valley: layout of the table + the aim panel */
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#app { display: flex; width: 100vw; height: 100vh; }
+#stage { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }
+#gameArea { position: absolute; left: 0; top: 0; }
+#hud { flex: 0 0 236px; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 7px; overflow-y: auto;
+       background: linear-gradient(#2a2017, #1a130d); border-left: 3px solid #6b4a24; color: #f1d9a0; font: 600 13px "Trebuchet MS", Verdana, sans-serif; user-select: none; -webkit-user-select: none; }
+#hud[hidden] { display: none; }
+#hud.idle #shootBtn { opacity: .5; }
+.hud-title { letter-spacing: .12em; font-size: 12px; color: #d9b36c; margin-top: 2px; }
+#wheel { width: 170px; height: 170px; cursor: grab; touch-action: none; }
+#wheel:active { cursor: grabbing; }
+.hud-row { display: flex; align-items: center; gap: 10px; }
+#aimDeg { min-width: 62px; text-align: center; font-size: 17px; color: #fff3cf; font-variant-numeric: tabular-nums; }
+#hud button { font: inherit; color: #2b1a05; background: linear-gradient(#f4d98d, #c9944f); border: 2px solid #5a3b12; border-radius: 8px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
+#hud button:disabled { opacity: .45; cursor: default; }
+#hud button:active:not(:disabled) { transform: translateY(1px); }
+.hud-row button { min-width: 44px; min-height: 36px; }
+#power { width: 100%; accent-color: #e67e22; height: 26px; }
+#shootBtn { width: 100%; font-size: 18px; letter-spacing: .1em; padding: 10px 0; background: linear-gradient(#ff9a5a, #c0392b); color: #fff; border-color: #5b1a12; }
+.hud-mode { display: flex; width: 100%; gap: 6px; }
+.hud-mode button { flex: 1; padding: 5px 0; background: #3d2d1c; color: #d9b36c; }
+.hud-mode button.on { background: linear-gradient(#f4d98d, #c9944f); color: #2b1a05; }
+.hud-toggle { display: flex; align-items: center; gap: 6px; }
+.hud-toggle small { opacity: .7; }
+#hudTip { min-height: 34px; text-align: center; font-weight: 400; font-size: 12px; line-height: 1.3; color: #e8dcc0; }
+#hudTip.flash { color: #ffd36b; font-weight: 700; }
+#exitBtn { align-self: flex-end; padding: 3px 10px !important; font-size: 12px; }
+
+/* short landscape screens (phones): a narrower panel with a smaller wheel */
+@media (max-height: 520px) { #hud { flex-basis: 178px; padding: 6px 8px; gap: 4px; } #wheel { width: 108px; height: 108px; } #shootBtn { padding: 6px 0; font-size: 15px; } .hud-title { margin: 0; } #hudTip { min-height: 28px; font-size: 11px; } }
+/* portrait: the panel goes under the table */
+@media (orientation: portrait) { #app { flex-direction: column; } #hud { flex: 0 0 auto; width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; border-left: 0; border-top: 3px solid #6b4a24; max-height: 42vh; } #wheel { width: 120px; height: 120px; } #power { width: 140px; } #shootBtn { width: auto; padding: 8px 22px; } #exitBtn { align-self: auto; } }

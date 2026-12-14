@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+        <meta http-equiv="content-type" content="text/html; charset=UTF8">
+    <title>Classic Pool Game</title>
+    <link rel="stylesheet" type="text/css" href="css/game-layout.css"/>
+    <link rel="stylesheet" type="text/css" href="css/hud.css"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <link rel="shortcut icon" type="image/png" href="assets/sprites/favicon.png"/>
+    <script src="script/lib/LAB.min.js"></script>
+    <script>
+        $LAB
+                .script('script/system/Keys.js').wait()
+                .script('script/system/Color.js').wait()
+                .script('script/geom/Vector2.js').wait()
+                .script('script/input/ButtonState.js').wait()
+                .script('script/input/Keyboard.js').wait()
+                .script('script/input/Mouse.js').wait()
+                .script('script/Global.js').wait()
+                .script('script/Canvas2D.js').wait()
+                .script('script/game_objects/Score.js').wait()
+                .script('script/game_objects/Ball.js').wait()
+                .script('script/aim/Aim.js').wait()
+                .script('script/game_objects/Stick.js').wait()
+                .script('script/menu/Label.js').wait()
+                .script('script/menu/Button.js').wait()
+                .script('script/menu/Menu.js').wait()
+                .script('script/menu/MainMenu.js').wait()
+                .script('script/AI/Opponent.js').wait()
+                .script('script/AI/AIPolicy.js').wait()
+                .script('script/AI/AITrainer.js').wait()
+                .script('script/game_objects/Player.js').wait()
+                .script('script/GamePolicy.js').wait()
+                .script('script/GameWorld.js').wait()
+                .script('script/Game.js').wait()
+                .script('script/aim/AimHud.js').wait()
+                .script('script/Assets.js').wait(function () {
+                    Game.start('gameArea','screen', 1500, 825);
+                });
+
+    </script>
+</head>
+
+<body style = "background-color:black">
+<div id="app">
+  <div id="stage">
+    <div id="gameArea">
+        <canvas id="screen" width="2000" height="1000"></canvas>
+    </div>
+  </div>
+
+  <!-- Moonlight Valley: aim panel (shown while a game is running) -->
+  <div id="hud" hidden>
+    <button id="exitBtn" title="Back to the Gaming Room">&#10005; Exit</button>
+    <div class="hud-title">AIM WHEEL</div>
+    <canvas id="wheel" width="260" height="260" aria-label="Aim wheel: drag to turn"></canvas>
+    <div class="hud-row"><button id="aimMinus" aria-label="Aim a little left">&#9664;</button><span id="aimDeg">0.0&deg;</span><button id="aimPlus" aria-label="Aim a little right">&#9654;</button></div>
+    <div class="hud-title">POWER <span id="powerVal">0%</span></div>
+    <input type="range" id="power" min="0" max="75" step="0.6" value="0" aria-label="Shot power">
+    <button id="shootBtn">SHOOT</button>
+    <div class="hud-mode"><button id="modeWheel" class="on">Wheel</button><button id="modeMouse">Mouse</button></div>
+    <label class="hud-toggle"><input type="checkbox" id="guideToggle" checked> Guide line <small>(G)</small></label>
+    <div id="hudTip"></div>
+  </div>
+</div>
+</body>
+</html>
