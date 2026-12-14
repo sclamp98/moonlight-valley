@@ -229,6 +229,18 @@ const CinemaCore = (() => {
     return { text, ts };
   }
 
+  /* ---------- quick reactions: a small floating emoji, picked from a fixed wheel and broadcast to your
+     partner. The set is a strict allow-list on BOTH ends (never trust a peer's JSON): an incoming "react"
+     message is only ever shown if its emoji is literally one of these, exactly like validateChat strips
+     anything that isn't a plain, bounded string. ---------- */
+  const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
+  function validateReact(o) {
+    if (!o || typeof o !== "object") return null;
+    if (typeof o.e !== "string" || !REACTIONS.includes(o.e)) return null;
+    const ts = typeof o.ts === "number" && isFinite(o.ts) ? o.ts : Date.now();
+    return { e: o.e, ts };
+  }
+
   /* ---------- cinema library: movie records (My Library is local-only and never validated this strictly;
      this validator exists for ROOM LIBRARY records that arrive over the co-op link — never trust a peer's JSON). ---------- */
   const LIB_PROVIDERS = ["youtube", "gdrive", "direct"];
@@ -323,7 +335,7 @@ const CinemaCore = (() => {
     return cues ? out.join("\n") : null;
   }
 
-  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, DIRECT_URL_RE, HTTPS_URL_RE, ID_RE, parseYouTube, parseDrive, parseDirectVideo, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, validateLibMovie, validateAdminMovie, MAX_ADMIN_POSTER_BYTES, MAX_ADMIN_SUB_BYTES, fmtTime, randomId, nearestRate };
+  const api = { srtToVtt, SYNC, PLAYBACK, CMDS, RATES, YT_ID, DRIVE_ID, DIRECT_URL_RE, HTTPS_URL_RE, ID_RE, parseYouTube, parseDrive, parseDirectVideo, parseStart, hostOf, NETMIRROR_RE, validateState, validateBeat, order, newerState, targetPosition, decideSeek, desiredAction, validatePos, validateChat, REACTIONS, validateReact, validateLibMovie, validateAdminMovie, MAX_ADMIN_POSTER_BYTES, MAX_ADMIN_SUB_BYTES, fmtTime, randomId, nearestRate };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   return api;
 })();

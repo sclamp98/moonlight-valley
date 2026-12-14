@@ -183,6 +183,7 @@ const Cinema = (() => {
       this.link.on("hello", (peer, first) => { if (first) game.showMessage(`${peer.name} joined your game`, 2600); this.sendPos(true); this.ui.refreshBadge(); });
       this.link.on("pos", (m) => this.onPos(m));
       this.link.on("chat", (m) => this.onChat(m));
+      this.link.on("react", (m) => this.onReact(m));
       this.link.on("down", (why) => { this.remote = null; game.showMessage(why || "Co-op link closed", 3000); this.ui.refreshBadge(); });
       this.link.on("restored", () => { game.showMessage("Reconnected", 2000); this.sendPos(true); this.session._send("cin:sync", { state: this.session.active ? this.session.state : null, joined: this.session.joined }); });
 
@@ -239,6 +240,11 @@ const Cinema = (() => {
     onChat(m) {
       const c = C.validateChat(m); if (!c) return;
       this.ui.addChatMessage({ mine: false, name: (this.link.peer && this.link.peer.name) || "Partner", text: c.text, ts: c.ts });
+    },
+    /* quick reactions: incoming floating emoji from the partner */
+    onReact(m) {
+      const r = C.validateReact(m); if (!r) return;
+      this.ui.showReaction(r.e, false);
     },
     whereText() { const r = this.remote; return r ? { home: "in the house", gaming: "in the gaming room", cinema: "in the cinema", out: "outside" }[r.where] : ""; },
     where(game) { return game.inside ? (game.inside.isCinema ? "cinema" : game.inside.isGaming ? "gaming" : "home") : "out"; },
@@ -306,10 +312,12 @@ const Cinema = (() => {
       const p = this.player; this.sitting = { slot };
       p.x = seatCx(slot) - p.w / 2; p.y = seatFootY() - p.h; p.dirKey = "up"; p.moving = false;
       this.showMessage("Settle in.  E: Watch Together  ·  move to get up", 2600);
+      if (Cinema.ui) Cinema.ui._syncReactBtn();                 // sitting counts as "watching" for the reaction button, same as the C-chat shortcut
     },
     standCinema() {
       const s = this.sitting; if (!s) return; this.sitting = null;
       const sp = this.inside.standPos(s.slot), p = this.player; p.x = sp.x; p.y = sp.y; p.dirKey = "down";
+      if (Cinema.ui) Cinema.ui._syncReactBtn();
     },
     updateCinema(dt) {
       const p = this.player, room = this.inside, inp = this.input;
