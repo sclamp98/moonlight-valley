@@ -85,6 +85,12 @@ try:
             PA.wait_for_timeout(250)
         chk("A sees B is in the Gaming Room", herec)
 
+        # regression test for the real bug reported live: BOTH players naturally open the new Board Games
+        # button to look around first (neither has challenged yet) - this must NOT make a challenge auto-decline
+        PB.evaluate("() => LittleJSArcade.open()"); PB.wait_for_timeout(200)
+        PB.click("#ljsx-bg"); PB.wait_for_timeout(200)
+        chk("B can also open the Board Games menu just to look, with no match started", PB.evaluate("() => !document.getElementById('bg').hidden"))
+
         PA.evaluate("() => LittleJSArcade.open()"); PA.wait_for_timeout(200)
         PA.click("#ljsx-bg"); PA.wait_for_timeout(200)
         chk("with a partner present, A's Challenge button is enabled", not PA.evaluate("() => document.querySelector('#bg .gcard button').disabled"))

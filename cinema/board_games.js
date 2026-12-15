@@ -185,6 +185,7 @@ const BoardGames = (() => {
     if (!partnerHere() || match) return;
     const m = "c4_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     match = freshMatch(m, true, peerOf()); match.pending = true;
+    console.debug("[c4] challenge sent", m);
     send("ch"); show();
     el.sub.textContent = ""; el.st.textContent = `Waiting for ${match.peer.name} to accept…`; el.body.textContent = "";
   }
@@ -207,7 +208,11 @@ const BoardGames = (() => {
     const L = cin.link, pe = peerOf(); if (!pe) return;
     switch (m0.a) {
       case "ch": {
-        if (open) { L.send("c4", { a: "dc", m: m0.m }); return; }
+        console.debug("[c4] challenge received", m0.m);
+        // Only decline if genuinely already in a match - merely having the board open to look around (no
+        // `match` yet) must NOT auto-decline an incoming challenge (see cinema/littlejs_versus.js's identical
+        // fix for why this was the real bug behind "I can't play with a 2nd player").
+        if (match) { console.debug("[c4] auto-declined: already in a match"); L.send("c4", { a: "dc", m: m0.m }); return; }
         invite = { m: m0.m, from: pe.id }; showInvite(pe.name); return;
       }
       case "ac": {

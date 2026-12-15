@@ -223,6 +223,7 @@ const LittleJSVersus = (() => {
     if (!partnerHere() || match) return;
     build(); const m = "ljv_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     match = { m, file: g.file, name: g.name, emoji: g.emoji, scoreKey: g.scoreKey, lowerIsBetter: g.lowerIsBetter, firstIsMe: true, peer: peerOf(), pending: true, phase: "p1", scores: { mine: null, theirs: null } };
+    console.debug("[ljv] challenge sent", m, g.file);
     send("ch", { g: g.file });
     show(); render();
   }
@@ -247,9 +248,14 @@ const LittleJSVersus = (() => {
     const L = cin.link, pe = peerOf(); if (!pe) return;
     switch (m0.a) {
       case "ch": {
-        if (match || open) { L.send("ljv", { a: "dc", m: m0.m }); return; }
-        if (typeof m0.g !== "string") return;
-        const g = VG.byFile(m0.g); if (!g) return;
+        console.debug("[ljv] challenge received", m0.m, m0.g);
+        // Only decline if genuinely already mid-match (or have a challenge pending ourselves) - merely having
+        // the booth open to look around (no `match` yet) must NOT auto-decline an incoming challenge: that
+        // silently ate every challenge whenever both players had opened Versus together, which is exactly how
+        // two people naturally try out a brand new button - this was the actual "nothing happens" bug.
+        if (match) { console.debug("[ljv] auto-declined: already in a match"); L.send("ljv", { a: "dc", m: m0.m }); return; }
+        if (typeof m0.g !== "string") { console.debug("[ljv] ignored: bad game field"); return; }
+        const g = VG.byFile(m0.g); if (!g) { console.debug("[ljv] ignored: unknown game file", m0.g); return; }
         invite = { m: m0.m, from: pe.id, file: g.file }; showInvite(pe.name, g); return;
       }
       case "ac": {
