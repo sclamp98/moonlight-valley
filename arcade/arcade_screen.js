@@ -21,7 +21,9 @@ var ArcadeShell = (function () {
         '.mva-boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#9fe3ff;font-size:calc(var(--u) * 2.4);letter-spacing:.1em;background:#05090e;z-index:1}.mva-boot[hidden]{display:none}' +
         '.mva-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;box-shadow:inset 0 0 calc(var(--u) * 6) rgba(0,0,0,.75)}' +
         '.mva-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
-        '.mva-x{position:absolute;top:2%;right:3%;z-index:3;font:700 14px "Trebuchet MS",sans-serif;color:#cfe7ff;background:rgba(10,20,34,.8);border:2px solid #5b86b8;border-radius:8px;padding:5px 12px;cursor:pointer}';
+        '.mva-x{position:absolute;top:2%;right:3%;z-index:3;font:700 14px "Trebuchet MS",sans-serif;color:#cfe7ff;background:rgba(10,20,34,.8);border:2px solid #5b86b8;border-radius:8px;padding:5px 12px;cursor:pointer}' +
+        '.mva-vs{position:absolute;top:2%;right:16%;z-index:3;font:700 13px "Trebuchet MS",sans-serif;color:#cfe7ff;background:rgba(10,20,34,.8);border:2px solid #5b86b8;border-radius:8px;padding:5px 10px;cursor:pointer}' +
+        '.mva-bg{position:absolute;top:2%;right:30%;z-index:3;font:700 13px "Trebuchet MS",sans-serif;color:#cfe7ff;background:rgba(10,20,34,.8);border:2px solid #5b86b8;border-radius:8px;padding:5px 10px;cursor:pointer}';
     function injectCSS() { if (document.getElementById("mva-css")) return; var s = document.createElement("style"); s.id = "mva-css"; s.textContent = CSS; document.head.appendChild(s); }
 
     function sizeUnits() { if (!screen) return; screen.style.setProperty("--u", (screen.clientWidth / 100).toFixed(3) + "px"); }
@@ -29,6 +31,8 @@ var ArcadeShell = (function () {
     function close() {
         if (!root) return;
         window.removeEventListener("keydown", onKey, true); if (ro) ro.disconnect(); window.removeEventListener("resize", sizeUnits);
+        if (typeof LittleJSVersus !== "undefined" && LittleJSVersus.isOpen) LittleJSVersus.close();   // never leave a booth orphaned behind a closed cabinet
+        if (typeof BoardGames !== "undefined" && BoardGames.isOpen) BoardGames.close();
         if (frame) { try { frame.src = "about:blank"; } catch (e) { /* gone already */ } frame = null; }      // thrown away on every exit: nothing keeps running behind the farm
         root.remove(); root = screen = crt = null; if (unlock) { var u = unlock; unlock = null; u(); }
     }
@@ -37,9 +41,12 @@ var ArcadeShell = (function () {
         if (root) return; injectCSS();
         if (typeof MiniGames !== "undefined") unlock = MiniGames.lock(game, close);
         root = document.createElement("div"); root.id = "mv-arcade";
-        root.innerHTML = '<div class="mva-cab"><div class="mva-screen"><div class="mva-crt"><div class="mva-boot">LOADING ARCADE...</div></div><div class="mva-scan"></div></div><img class="mva-frame" alt="" src="' + FRAME + '"><button class="mva-x">\u2715 Exit</button></div>';
+        root.innerHTML = '<div class="mva-cab"><div class="mva-screen"><div class="mva-crt"><div class="mva-boot">LOADING ARCADE...</div></div><div class="mva-scan"></div></div><img class="mva-frame" alt="" src="' + FRAME + '">' +
+            '<button class="mva-bg" title="Networked board games">\ud83c\udfb2 Board Games</button><button class="mva-vs" title="Head-to-head score battle">\u2694\ufe0f Versus</button><button class="mva-x">\u2715 Exit</button></div>';
         document.body.appendChild(root); screen = root.querySelector(".mva-screen"); crt = root.querySelector(".mva-crt");
         root.querySelector(".mva-x").addEventListener("click", close);
+        root.querySelector(".mva-vs").addEventListener("click", function () { if (typeof LittleJSVersus !== "undefined") LittleJSVersus.open(); });
+        root.querySelector(".mva-bg").addEventListener("click", function () { if (typeof BoardGames !== "undefined") BoardGames.open(); });
         sizeUnits(); window.addEventListener("resize", sizeUnits); if (window.ResizeObserver) { ro = new ResizeObserver(sizeUnits); ro.observe(screen); }
 
         var boot = crt.querySelector(".mva-boot");
