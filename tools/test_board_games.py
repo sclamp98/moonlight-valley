@@ -85,6 +85,26 @@ try:
             PA.wait_for_timeout(250)
         chk("A sees B is in the Gaming Room", herec)
 
+        # regression test for the real bug reported live: the cabinet's own CRT screen (arcade/arcade_screen.js's
+        # #mv-arcade) renders at z-index 9000 - #bg's open() call was genuinely succeeding, it was just being
+        # drawn BEHIND the cabinet (z-index 32 < 9000), invisible with no console error. A hidden-attribute
+        # check alone can never catch this, so this walks the REAL in-game cabinet (press E, like a player)
+        # and checks what's ACTUALLY on top of the pixel at the booth's own center.
+        PA.evaluate("""() => { const s = game.gamingRoom.spots.find(s => s.act === 'arcade1'); game.player.x = s.cx - 15; game.player.y = s.cy - 5; }""")
+        PA.wait_for_timeout(200)
+        PA.keyboard.press("e")
+        PA.wait_for_timeout(500)
+        chk("pressing E at the real cabinet opens the CRT screen with the Board Games button", PA.evaluate("() => !!document.querySelector('.mva-bg')"))
+        PA.click(".mva-bg")
+        PA.wait_for_timeout(400)
+        chk("Board Games is actually visible ON TOP of the cabinet, not just unhidden behind it", PA.evaluate("""() => {
+            const el = document.getElementById('bg'); if (!el || el.hidden) return false;
+            const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.left + 20, r.top + 20);
+            return !!top && el.contains(top);
+        }"""))
+        PA.evaluate("() => BoardGames.close(); ArcadeShell.close();")
+        PA.wait_for_timeout(300)
+
         # regression test for the real bug reported live: BOTH players naturally open the new Board Games
         # button to look around first (neither has challenged yet) - this must NOT make a challenge auto-decline
         PB.evaluate("() => LittleJSArcade.open()"); PB.wait_for_timeout(200)

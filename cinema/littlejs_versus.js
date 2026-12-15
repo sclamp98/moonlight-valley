@@ -41,7 +41,7 @@ const LittleJSVersus = (() => {
   let el = null, open = false, match = null, invite = null, keyHooked = false, fr = null, pollTimer = null;
 
   const CSS = `
-  #ljv { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(10,14,22,.78); font-family: 'Trebuchet MS','Segoe UI',system-ui,sans-serif; color: #e8edf7; -webkit-user-select: none; user-select: none; }
+  #ljv { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(10,14,22,.78); font-family: 'Trebuchet MS','Segoe UI',system-ui,sans-serif; color: #e8edf7; -webkit-user-select: none; user-select: none; }
   #ljv[hidden] { display: none; }
   #ljv .card { width: min(760px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; background: rgba(21,30,48,.97); border: 3px solid #4a7fd6; border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,.55), inset 0 0 0 2px #27406e; padding: 12px 14px 14px; }
   #ljv.playing .card { height: min(640px, 100%); }
@@ -67,7 +67,7 @@ const LittleJSVersus = (() => {
   #ljv .pc .tag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: #f4d98c; color: #1c2e52; font-size: 12px; font-weight: bold; padding: 1px 10px; border-radius: 9px; white-space: nowrap; }
   #ljv .pc .nm { font-size: 14px; color: #a9c0ef; } #ljv .pc .big { font-size: 24px; font-weight: bold; margin-top: 4px; }
   #ljv .banner { text-align: center; font-size: 30px; font-weight: bold; margin: 2px 0 6px; } #ljv .banner.win { color: #f4d98c; } #ljv .banner.lose { color: #e49a9a; } #ljv .banner.draw { color: #e8edf7; }
-  #ljv-invite { position: fixed; z-index: 47; top: 60px; left: 50%; transform: translateX(-50%); width: min(92vw, 440px); display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; background: rgba(21,30,48,.97); border: 2px solid #e8c66a; color: #e8edf7; font: 14px 'Trebuchet MS', sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+  #ljv-invite { position: fixed; z-index: 9600; top: 60px; left: 50%; transform: translateX(-50%); width: min(92vw, 440px); display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; background: rgba(21,30,48,.97); border: 2px solid #e8c66a; color: #e8edf7; font: 14px 'Trebuchet MS', sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
   #ljv-invite[hidden] { display: none; } #ljv-invite span { flex: 1; } #ljv-invite button { font: inherit; cursor: pointer; color: #e8edf7; background: #30508e; border: 2px solid #1c2e52; border-radius: 7px; padding: 5px 11px; } #ljv-invite button.pri { background: #e8c66a; color: #1c2e52; }`;
 
   function build() {

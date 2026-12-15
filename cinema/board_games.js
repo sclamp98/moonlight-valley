@@ -38,7 +38,7 @@ const BoardGames = (() => {
   let el = null, open = false, match = null, invite = null, keyHooked = false;
 
   const CSS = `
-  #bg { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(10,14,22,.78); font-family: 'Trebuchet MS','Segoe UI',system-ui,sans-serif; color: #e8edf7; -webkit-user-select: none; user-select: none; }
+  #bg { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(10,14,22,.78); font-family: 'Trebuchet MS','Segoe UI',system-ui,sans-serif; color: #e8edf7; -webkit-user-select: none; user-select: none; }
   #bg[hidden] { display: none; }
   #bg .card { width: min(420px, 100%); max-height: 100%; overflow: auto; background: rgba(21,30,48,.97); border: 3px solid #4a7fd6; border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,.55), inset 0 0 0 2px #27406e; padding: 12px 14px 14px; }
   #bg header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } #bg header b { font-size: 19px; } #bg header .sub { color: #a9c0ef; font-size: 13px; flex: 1; }
@@ -55,7 +55,7 @@ const BoardGames = (() => {
   #bg .c4cell.win { box-shadow: 0 0 0 3px #fff inset; }
   #bg .c4col.full { cursor: default; }
   #bg .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
-  #bg-invite { position: fixed; z-index: 47; top: 60px; left: 50%; transform: translateX(-50%); width: min(92vw, 440px); display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; background: rgba(21,30,48,.97); border: 2px solid #e8c66a; color: #e8edf7; font: 14px 'Trebuchet MS', sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+  #bg-invite { position: fixed; z-index: 9600; top: 60px; left: 50%; transform: translateX(-50%); width: min(92vw, 440px); display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; background: rgba(21,30,48,.97); border: 2px solid #e8c66a; color: #e8edf7; font: 14px 'Trebuchet MS', sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
   #bg-invite[hidden] { display: none; } #bg-invite span { flex: 1; } #bg-invite button { font: inherit; cursor: pointer; color: #e8edf7; background: #30508e; border: 2px solid #1c2e52; border-radius: 7px; padding: 5px 11px; } #bg-invite button.pri { background: #e8c66a; color: #1c2e52; }`;
 
   function build() {
