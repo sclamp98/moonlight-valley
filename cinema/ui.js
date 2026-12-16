@@ -152,10 +152,19 @@ const CinemaUI = (() => {
     border-radius: 50%; border: 2px solid #3b2616; background: rgba(78,48,25,.88); color: #fde6b2; transition: opacity .25s ease; }
   #cin-react-btn.show { display: block; } #cin-react-btn:hover { background: #6b4326; }
   #cin-react-pop { position: fixed; top: 136px; left: 50px; z-index: 6; display: none; gap: 4px; padding: 5px 7px; border-radius: 99px;
-    border: 2px solid #3b2616; background: rgba(20,14,10,.92); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+    max-width: min(86vw, 320px); flex-wrap: wrap; border: 2px solid #3b2616; background: rgba(20,14,10,.92); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
   #cin-react-pop.show { display: flex; }
   #cin-react-pop button { font-size: 18px; line-height: 1; padding: 3px; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
   #cin-react-pop button:hover { background: rgba(255,255,255,.18); }
+  #cin-react-pop button.cin-react-edit-btn { font-size: 13px; opacity: .75; }
+  #cin-react-edit { position: fixed; top: 174px; left: 50px; z-index: 6; display: none; flex-direction: column; gap: 6px; padding: 8px 9px; border-radius: 12px;
+    width: min(86vw, 224px); border: 2px solid #3b2616; background: rgba(20,14,10,.96); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  #cin-react-edit.show { display: flex; }
+  .cin-react-edit-head { font: bold 11px 'Trebuchet MS', sans-serif; color: #c9b896; text-align: center; }
+  #cin-react-edit-grid { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+  #cin-react-edit-grid button { font-size: 18px; line-height: 1; padding: 4px; border: 0; background: transparent; cursor: pointer; border-radius: 7px; width: 30px; height: 30px; }
+  #cin-react-edit-grid button:hover { background: rgba(255,255,255,.12); }
+  #cin-react-edit-grid button.picked { background: rgba(242,201,76,.35); }
   #cin-reacts { position: fixed; z-index: 46; left: 56px; bottom: 90px; width: 1px; height: 1px; pointer-events: none; }
   .cin-react-pop-up { position: absolute; left: 0; bottom: 0; font-size: 26px; white-space: nowrap; text-align: center; transform: translateX(-50%);
     animation: cin-react-float 1.6s ease-out forwards; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
@@ -234,15 +243,24 @@ const CinemaUI = (() => {
       // appear outside of fullscreen (the wrapper has no layout effect of its own).
       this.stage = el(`<div id="cin-stage"></div>`);
       this.fab = el(`<button id="chat-fab" title="Chat with your partner" aria-label="Open chat">💬 Chat<span class="badge" hidden>0</span></button>`);
-      // the quick-reaction wheel: a round toggle button plus its popover row, built from CinemaCore.REACTIONS
-      // so the send side (here) and the receive side (CinemaCore.validateReact) always agree on the set.
+      // the quick-reaction wheel: a round toggle button plus a popover row of up to 6 emoji, built from
+      // whichever emoji the player has picked for their OWN wheel (loadMyReacts(), persisted per-device in
+      // localStorage; defaults to CinemaCore.REACTIONS). The receive side (CinemaCore.validateReact) accepts
+      // anything in the larger CinemaCore.REACTIONS_ALL, never just the sender's own current wheel, since the
+      // two players can have customized different sets.
       this.reactBtn = el(`<button id="cin-react-btn" title="Quick reaction" aria-label="Quick reaction">🙂</button>`);
       this.reactPop = el(`<div id="cin-react-pop" role="menu" aria-label="Send a reaction"></div>`);
-      for (const e of C.REACTIONS) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.title = "Send " + e; b.addEventListener("click", () => this.sendReaction(e)); this.reactPop.appendChild(b); }
+      this.reactEdit = el(`<div id="cin-react-edit" role="menu" aria-label="Customize your reaction wheel" hidden>
+        <div class="cin-react-edit-head">Pick up to 6</div>
+        <div id="cin-react-edit-grid"></div>
+      </div>`);
+      this._myReacts = this._loadMyReacts();
+      this._renderReactPop();
+      for (const e of C.REACTIONS_ALL) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.title = e; b.addEventListener("click", () => this._toggleMyReact(e)); this.reactEdit.querySelector("#cin-react-edit-grid").appendChild(b); }
       this.reacts = el(`<div id="cin-reacts" aria-hidden="true"></div>`);
       this.toasts = el(`<div id="cin-toasts" aria-live="polite"></div>`);
       this.osd = el(`<div id="cin-osd" aria-live="polite"></div>`);
-      this.stage.append(this.screen, this.panel, this.chat, this.fsExit, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reacts, this.toasts, this.osd);
+      this.stage.append(this.screen, this.panel, this.chat, this.fsExit, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reactEdit, this.reacts, this.toasts, this.osd);
       document.body.append(this.stage);
       this.fsExit.addEventListener("click", () => this._exitFullscreen());
       for (const r of [1, 0.5, 0.75, 1.25, 1.5, 2].sort((a, b) => a - b)) { const o = document.createElement("option"); o.value = r; o.textContent = r + "x"; if (r === 1) o.selected = true; $(this.panel, "#cin-rate").appendChild(o); }
@@ -307,17 +325,29 @@ const CinemaUI = (() => {
       // "C" (Cooking) hotkey at all — stopImmediatePropagation here is what keeps that keypress from ever
       // reaching the game's window-level input tracker, exactly like the arrow keys already do below. Away
       // from the TV, this branch simply does nothing and "C" opens Cooking as it always has.
+      // In the Social Hub (Social.active — the map-free, farm-free hangout mode), "C" and "I" work this same
+      // way from ANYWHERE in the house, not just while watching: Social Hub has no cooking or inventory to
+      // collide with, so "C" is always instant chat and "I" is always the reaction wheel there. In Classic
+      // Farm mode neither key is touched here at all outside the existing "watching" cases above, so game.js's
+      // own Cooking ("C") and Inventory ("I") hotkeys keep working exactly as they always have.
       this._ks = (e) => {
-        const k = e.key, isChatKey = k === "c" || k === "C";
-        if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " " || isChatKey)) return;
+        const k = e.key, isChatKey = k === "c" || k === "C", isReactKey = k === "i" || k === "I";
+        if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " " || isChatKey || isReactKey)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, tag = t && t.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
         if (this.libOpen) return;                           // the library (full-screen overlay) owns the keyboard while it's open
-        const g = window.game, watching = this.cinOpen || this._fsOn || (g && g.sitting);
+        const g = window.game, inSocial = typeof Social !== "undefined" && Social.active;
+        const watching = this.cinOpen || this._fsOn || (g && g.sitting) || inSocial;
         if (isChatKey) {
           if (!watching) return;
           e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
           this.toggleChat();
+          return;
+        }
+        if (isReactKey) {
+          if (!inSocial) return;                            // never touches game.js's "I" = Inventory in Classic Farm mode
+          e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
+          this.toggleReactPop();
           return;
         }
         const s = this.getSession(), i = s.info();
@@ -345,7 +375,7 @@ const CinemaUI = (() => {
       // closing the chat-emoji / reaction popovers on a genuine outside click (anywhere not inside them)
       this._outsideClick = (e) => {
         if (this._chatEmojiOpen && !this.chat.contains(e.target)) this._closeChatEmojiPop();
-        if (this._reactOpen && !this.reactBtn.contains(e.target) && !this.reactPop.contains(e.target)) this._closeReactPop();
+        if (this._reactOpen && !this.reactBtn.contains(e.target) && !this.reactPop.contains(e.target) && !this.reactEdit.contains(e.target)) this._closeReactPop();
       };
       document.addEventListener("mousedown", this._outsideClick);
       // …and on a click elsewhere INSIDE the chat box (e.g. the input) — caught here, in capture phase on
@@ -415,7 +445,7 @@ const CinemaUI = (() => {
       this.fab.addEventListener("click", () => { this.toggleChat(); });
       for (const n of [this.fab, this.toasts]) { n.addEventListener("mousedown", (e) => e.stopPropagation()); n.addEventListener("keydown", (e) => e.stopPropagation()); }
       this.reactBtn.addEventListener("click", () => this.toggleReactPop());
-      for (const n of [this.reactBtn, this.reactPop]) { n.addEventListener("mousedown", (e) => e.stopPropagation()); n.addEventListener("keydown", (e) => e.stopPropagation()); }
+      for (const n of [this.reactBtn, this.reactPop, this.reactEdit]) { n.addEventListener("mousedown", (e) => e.stopPropagation()); n.addEventListener("keydown", (e) => e.stopPropagation()); }
 
       // chat panel
       const ch = this.chat, chq = (s) => $(ch, s);
@@ -620,16 +650,51 @@ const CinemaUI = (() => {
 
     /* ---------- quick reactions ---------- */
     _openReactPop() { this._reactOpen = true; this.reactPop.classList.add("show"); }
-    _closeReactPop() { this._reactOpen = false; this.reactPop.classList.remove("show"); }
+    _closeReactPop() { this._reactOpen = false; this.reactPop.classList.remove("show"); this._closeReactEdit(); }
     toggleReactPop() { this._reactOpen ? this._closeReactPop() : this._openReactPop(); }
     // only shown while watching (panel open, fullscreen, or sitting on the cinema sofa — the exact same
-    // "watching" test the "C" chat shortcut and the arrow/space seek shortcuts use) AND linked to a partner;
-    // in fullscreen it's also subject to the idle-hide above.
+    // "watching" test the "C" chat shortcut and the arrow/space seek shortcuts use), OR anywhere in the
+    // Social Hub (Social.active), AND linked to a partner; in fullscreen it's also subject to the idle-hide above.
     _syncReactBtn() {
       const L = this.getLink(), linked = !!L && (L.state === "open" || L.state === "reconnecting"), g = window.game;
-      const show = linked && !this.libOpen && (this.cinOpen || this._fsOn || (g && g.sitting));
+      const inSocial = typeof Social !== "undefined" && Social.active;
+      const show = linked && !this.libOpen && (this.cinOpen || this._fsOn || (g && g.sitting) || inSocial);
       this.reactBtn.classList.toggle("show", show);
       if (!show) this._closeReactPop();
+    }
+
+    /* ---------- customizing the reaction wheel: which (up to 6) of CinemaCore.REACTIONS_ALL show as buttons
+       in reactPop. Purely a per-device display preference (stored in localStorage, best-effort — it never
+       stops the wheel from working if storage is unavailable, it just won't persist across reloads) and has
+       no effect on validateReact, which always accepts the full REACTIONS_ALL set from either side. ---------- */
+    _loadMyReacts() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("mv_my_reacts") || "null");
+        if (Array.isArray(raw)) { const cleaned = raw.filter((e) => typeof e === "string" && C.REACTIONS_ALL.includes(e)).slice(0, 6); if (cleaned.length) return cleaned; }
+      } catch (e) { /* storage unavailable or corrupt — fall through to the default wheel */ }
+      return C.REACTIONS.slice();
+    }
+    _saveMyReacts() { try { localStorage.setItem("mv_my_reacts", JSON.stringify(this._myReacts)); } catch (e) { /* best-effort only */ } }
+    _renderReactPop() {
+      this.reactPop.textContent = "";
+      for (const e of this._myReacts) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.title = "Send " + e; b.addEventListener("click", () => this.sendReaction(e)); this.reactPop.appendChild(b); }
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "cin-react-edit-btn"; edit.textContent = "✏️"; edit.title = "Customize your reactions"; edit.addEventListener("click", () => this._toggleReactEdit());
+      this.reactPop.appendChild(edit);
+    }
+    _openReactEdit() { this._reactEditOpen = true; this.reactEdit.classList.add("show"); this._syncReactEditGrid(); }
+    _closeReactEdit() { this._reactEditOpen = false; this.reactEdit.classList.remove("show"); }
+    _toggleReactEdit() { this._reactEditOpen ? this._closeReactEdit() : this._openReactEdit(); }
+    _syncReactEditGrid() {
+      const btns = this.reactEdit.querySelectorAll("#cin-react-edit-grid button");
+      for (const b of btns) b.classList.toggle("picked", this._myReacts.includes(b.textContent));
+    }
+    // tapping an emoji in the customize grid: removes it if it's already on your wheel (keeping at least 1),
+    // adds it if you have fewer than 6 picked, otherwise does nothing (the grid itself shows which 6 are full).
+    _toggleMyReact(e) {
+      const i = this._myReacts.indexOf(e);
+      if (i >= 0) { if (this._myReacts.length <= 1) return; this._myReacts.splice(i, 1); }
+      else { if (this._myReacts.length >= 6) return; this._myReacts.push(e); }
+      this._saveMyReacts(); this._renderReactPop(); this._syncReactEditGrid();
     }
     sendReaction(e) {
       this._closeReactPop();
@@ -737,7 +802,7 @@ const CinemaUI = (() => {
       document.removeEventListener("mousedown", this._outsideClick); this.chat.removeEventListener("mousedown", this._chatInsideClick, true);
       for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.removeEventListener(ev, this._fsHandler);
       clearInterval(this._timer); clearInterval(this._ct);
-      for (const n of [this.stage, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reacts, this.toasts, this.osd]) n.remove();
+      for (const n of [this.stage, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reactEdit, this.reacts, this.toasts, this.osd]) n.remove();
     }
   }
   return { UI };

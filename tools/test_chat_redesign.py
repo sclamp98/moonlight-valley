@@ -142,8 +142,10 @@ try:
         chk("reaction button shows up once watching (sitting)", A.until(f"({vis})('#cin-react-btn')"))
         A.pg.click("#cin-react-btn")
         chk("click reveals the reaction wheel", A.ev(f"({vis})('#cin-react-pop')"))
-        emojis = A.ev("[...document.querySelectorAll('#cin-react-pop button')].map(b=>b.textContent)")
-        chk("wheel offers the shared, allow-listed reaction set", emojis == A.ev("CinemaCore.REACTIONS"), str(emojis))
+        # the trailing "customize" (✏️) button is excluded here — it's not a reaction, see test_general_social.py
+        # for coverage of the customizable-wheel feature it opens.
+        emojis = A.ev("[...document.querySelectorAll('#cin-react-pop button:not(.cin-react-edit-btn)')].map(b=>b.textContent)")
+        chk("wheel offers the player's own (default) reaction set", emojis == A.ev("CinemaCore.REACTIONS"), str(emojis))
         B.at("sit", 0); B.key("e")
         A.pg.click("#cin-react-pop button")
         chk("sending closes the wheel and shows the reaction locally", A.ev("document.getElementById('cin-react-pop').classList.contains('show')") is False

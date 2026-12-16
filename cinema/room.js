@@ -274,6 +274,7 @@ const Cinema = (() => {
       if (inCin !== this._inCin) { this._inCin = inCin; inCin ? this.onEnter(game) : this.onLeave(game); }
       if (this.remote) this.remote.step(dt);
       this.sendPos();
+      this.ui._syncReactBtn();   // keeps the reaction button in sync with Social.active every frame, not just on link-status changes - it has to appear the instant Social Hub starts, not wait for the next reconnect event
       if (!inCin) {
         // the Hall TV (hall.js) opens this same panel/session without the player leaving the Hall; when it's done
         // so, hallScreenRect is a real glass rect over that TV prop and we treat a joined session exactly like the
