@@ -1,7 +1,7 @@
 "use strict";
 /* ==========================================================
    Moonlight Valley - MINI-GAME HOST.
-     MiniGames.open(game, "pool" | "foosball")   opens that game FULL SCREEN (in an iframe, so its code can never clash with the farm's)
+     MiniGames.open(game, "pool" | "foosball" | "piano", onClose?)   opens that game FULL SCREEN (in an iframe, so its code can never clash with the farm's)
      MiniGames.lock(game, closer)                used by arcade/arcade_screen.js: freezes the farm while a screen is open, returns unlock()
    While a mini-game is open the world is frozen (game.uiMode = "minigame"), your keys don't reach the farm, and Esc / the Close button of the
    mobile controls / the game's own Exit button / the X in the corner all close it. Closing gives you back control exactly where you stood.
@@ -9,9 +9,10 @@
 var MiniGames = (function () {
     var GAMES = {
         pool:     { src: "minigames/pool/index.html",     title: "8-Ball Pool" },
-        foosball: { src: "minigames/foosball/index.html", title: "Pixel Foosball" }
+        foosball: { src: "minigames/foosball/index.html", title: "Pixel Foosball" },
+        piano:    { src: "piano-app/index.html",          title: "Piano" }
     };
-    var active = null, overlay = null, onMsg = null;
+    var active = null, overlay = null, onMsg = null, onClosed = null;
 
     function lock(game, closer) {
         if (typeof game.closeAllPanels === "function") game.closeAllPanels();
@@ -30,12 +31,13 @@ var MiniGames = (function () {
         if (!overlay) return;
         window.removeEventListener("message", onMsg);
         overlay.remove(); overlay = null; onMsg = null;
+        if (onClosed) { var cb = onClosed; onClosed = null; try { cb(); } catch (e) { /* ignore */ } }
         if (active && active.closer === close) { var a = active; a.unlock && a.unlock(); }
     }
 
-    function open(game, kind) {
+    function open(game, kind, onClose) {
         var def = GAMES[kind]; if (!def || overlay) return;
-        var unlock = lock(game, close); active.unlock = unlock;
+        var unlock = lock(game, close); active.unlock = unlock; onClosed = onClose || null;
         overlay = document.createElement("div"); overlay.id = "mv-minigame";
         overlay.style.cssText = "position:fixed;inset:0;z-index:9000;background:#000;display:flex;align-items:center;justify-content:center";
         overlay.innerHTML = '<div style="position:absolute;color:#cdb98a;font:600 16px \'Trebuchet MS\',sans-serif">Loading ' + def.title + '...</div>' +
