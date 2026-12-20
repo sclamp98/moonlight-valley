@@ -8,6 +8,25 @@
   const root = document.documentElement;
   root.classList.add("mv-touch");
 
+  /* ---- landscape lock: the game is built for a wide view, so a phone should stay tilted sideways while
+     it's open. Browsers only allow screen.orientation.lock() on a fullscreen element, and only in response
+     to a real user gesture (there's no way around either restriction, by design, on every mobile browser) -
+     so this fires on the player's very first tap anywhere, once, auto-entering fullscreen + locking
+     landscape for them instead of making them dig through the "More" menu's own Full Screen button
+     (sync()'s "Turn your phone sideways" nudge below still covers browsers that refuse both, e.g. iPhone
+     Safari, which supports neither fullscreen on arbitrary elements nor orientation.lock at all). */
+  let triedAutoLandscape = false;
+  const autoLandscapeOnce = () => {
+    if (triedAutoLandscape) return; triedAutoLandscape = true;
+    document.removeEventListener("pointerdown", autoLandscapeOnce, true);
+    if (!portrait()) return;                              // already sideways - nothing to do
+    try {
+      const p = (root.requestFullscreen || root.webkitRequestFullscreen || (() => {})).call(root);
+      Promise.resolve(p).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); } catch (_) {} }).catch(() => {});
+    } catch (_) { /* this browser allows neither - the rotate-your-phone nudge in sync() below is the fallback */ }
+  };
+  document.addEventListener("pointerdown", autoLandscapeOnce, true);
+
   /* ---- sharper but cheaper canvas on high-DPI phones: cap the pixel ratio at 2 (a 3x phone would draw 2.25x the pixels for no visible gain) ---- */
   if (typeof Game !== "undefined" && Game.prototype.resize) {
     Game.prototype.resize = function () {
@@ -96,6 +115,43 @@
   for (const ev of ["blur", "pagehide"]) window.addEventListener(ev, () => { joyId = null; releaseAll(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { joyId = null; releaseAll(); } });
 
+  /* ---- walking up to the Main Hall <-> Gaming Room doorway enters it on its own here, no tap needed: those
+     two spots are a plain room swap with no side effect of their own (see enterGaming/leaveGaming in hall.js),
+     exactly like moving between rooms in the Social Hub is meant to feel. Everything else that's E-gated
+     keeps needing a deliberate tap, including the front door (leaves the house to the farm) and the cellar
+     stairs (starts the cinema) - both have a real consequence, and the front door in particular sits close
+     enough to the Main Hall's own entry point that auto-triggering it would instantly eject a player right
+     back outside the moment they walked in, which was caught and ruled out here before shipping.
+     Every doorway's entry point is, by definition, right next to the door you just came through, which is
+     ALSO the spot that leads straight back - so the very first frame after arriving would otherwise see
+     THAT spot as nearestIn and immediately auto-fire it again, bouncing the player straight back out forever.
+     A short cooldown after any auto-trigger (just long enough to take a step away from the spawn point)
+     is what stops that round trip; this was caught by actually testing a real door-to-door walk-through, not
+     guessed at. ---- */
+  const DOOR_ACTS = new Set(["gaming", "mainhall"]);
+  let lastDoorSpot = null, doorCooldownUntil = 0;
+  (function autoDoor() {
+    const g = window.game, now = performance.now();
+    if (g && !g.fade && now >= doorCooldownUntil && g.nearestIn && DOOR_ACTS.has(g.nearestIn.act)) {
+      if (g.nearestIn !== lastDoorSpot) { lastDoorSpot = g.nearestIn; doorCooldownUntil = now + 900; g.nearestIn.onInteract(g); }
+    } else { lastDoorSpot = null; }
+    requestAnimationFrame(autoDoor);
+  })();
+
+  /* ---- the arcade cabinets, foosball and pool all need a real keyboard/mouse (precise aiming, fast
+     reactions, several simultaneous keys) that touch controls can't give a fair version of - so on a phone,
+     walking up and tapping one of them explains that plainly instead of opening a game that would be
+     unplayable there, rather than silently failing or opening something broken-feeling. */
+  if (typeof HallKit !== "undefined") {
+    const DESKTOP_ONLY = { arcade1: "The arcade only works on a desktop browser right now.", arcade2: "The Neo Geo cabinet only works on a desktop browser right now.", foosball: "Foosball only works on a desktop browser right now.", pool: "Pool only works on a desktop browser right now." };
+    const origAct = HallKit.act;
+    HallKit.act = (game, spot) => {
+      const msg = DESKTOP_ONLY[spot.act];
+      if (msg) { game.showMessage(msg, 3000); return; }
+      return origAct(game, spot);
+    };
+  }
+
   /* ---- buttons ---- */
   press($("#mv-act"), () => tapKey("e"));
   press($("#mv-use"), () => fire("keydown", " "), () => fire("keyup", " "));        // hold = keep using, like holding Space
@@ -109,7 +165,30 @@
 
   const pops = { emote: $("#mv-pop-emote"), more: $("#mv-pop-more") };
   const closePops = () => { pops.emote.hidden = pops.more.hidden = true; };
-  press($("#mv-emote"), () => { const h = pops.emote.hidden; closePops(); pops.emote.hidden = !h; });
+  // the emote button is dual-purpose: a quick TAP still opens the existing K/U/H/J/G emote wheel (unchanged
+  // below); HOLDING it for 1s instead opens the newer, general quick-reaction wheel (cinema/ui.js's
+  // CinemaUI.reactBtn/reactPop - the same one "I" opens on a keyboard), when that's actually available right
+  // now (linked up, in the Social Hub) - reusing one button rather than adding a second rarely-used one.
+  const emoteBtn = $("#mv-emote");
+  let emotePtrId = null, emoteHoldT = null, emoteHoldFired = false;
+  const emoteDown = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (emotePtrId !== null) return;
+    emotePtrId = e.pointerId; try { emoteBtn.setPointerCapture(emotePtrId); } catch (_) {}
+    emoteBtn.classList.add("on"); emoteHoldFired = false;
+    emoteHoldT = setTimeout(() => {
+      const cu = typeof Cinema !== "undefined" && Cinema.ui, canReact = cu && cu.reactBtn.classList.contains("show");
+      if (!canReact) return;                                  // held too long with nothing to open - a release now just falls through to the tap below
+      emoteHoldFired = true; closePops(); cu.toggleReactPop();
+    }, 1000);
+  };
+  const emoteUp = (e) => {
+    if (e.pointerId !== emotePtrId) return;
+    emotePtrId = null; emoteBtn.classList.remove("on"); clearTimeout(emoteHoldT);
+    if (!emoteHoldFired) { const h = pops.emote.hidden; closePops(); pops.emote.hidden = !h; }
+  };
+  emoteBtn.addEventListener("pointerdown", emoteDown);
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) emoteBtn.addEventListener(ev, emoteUp);
   press($("#mv-more"), () => { const h = pops.more.hidden; closePops(); pops.more.hidden = !h; });
   for (const p of Object.values(pops)) p.addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -129,6 +208,21 @@
       Promise.resolve(p).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); } catch (_) {} }).catch(() => {});
     } catch (_) {}
   }
+
+  /* ---- any opened panel also closes if you tap away from it, not only with the ✕/Escape affordance above.
+     Rather than hand-wiring a separate "outside tap" rule into every single panel, this relays to the SAME
+     Escape key that already closes whichever one of them is open and topmost (cinema/ui.js's TV panel, chat,
+     the quick-reaction wheel + its customize grid; the co-op panel; the Neo Geo and LittleJS arcade cabinets
+     and their Versus/Board Games booths; the piano; the Movie Library; game.js's own inventory/chest/cook/
+     shop/travel/wardrobe panels, all already covered by closeAllPanels()) - so every one of them gets a
+     working tap-away for free, consistently, without a per-panel special case that could be missed. ---- */
+  const PANEL_SEL = "#cin-panel, #cin-chat, #cin-react-pop, #cin-react-edit, #coop-panel, #ngx, #ljsx, #ljv, #bg, #pno-panel, #cin-lib";   // #overlay (inventory/chest/cook/shop/...) already has its own outside-tap handler just above
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#mv-touch")) return;                       // our own controls (joystick, buttons, popovers) handle themselves already
+    const openPanel = [...document.querySelectorAll(PANEL_SEL)].find((n) => !n.hidden && getComputedStyle(n).display !== "none" && n.getBoundingClientRect().width > 0);
+    if (!openPanel || openPanel.contains(e.target)) return;
+    tapKey("Escape");
+  }, true);
 
   /* ---- wording: the game says "Press E — …"; on a phone it is a tap ---- */
   if (hintEl) {

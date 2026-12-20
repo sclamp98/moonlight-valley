@@ -79,6 +79,10 @@ const CinemaUI = (() => {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); max-width: none; box-shadow: none; border-radius: 0;
   }
+  /* While fullscreen, the paste-a-link / Load Video row is hidden: changing the video is something you do
+     from the normal (non-fullscreen) view, not as a stray control floating over the picture. Exit
+     fullscreen (the ⛶ button, Esc, or "F") and the link box is right there again. */
+  #cin-stage.cin-fs .cin-row { display: none; }
   /* the panel becomes a translucent strip docked over the bottom of the video, not space reserved beside it */
   #cin-stage.cin-fs #cin-panel { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; max-width: none; transform: none;
     border-radius: 0; background: rgba(10,8,20,.92); max-height: 46vh; }
@@ -331,8 +335,8 @@ const CinemaUI = (() => {
       // Farm mode neither key is touched here at all outside the existing "watching" cases above, so game.js's
       // own Cooking ("C") and Inventory ("I") hotkeys keep working exactly as they always have.
       this._ks = (e) => {
-        const k = e.key, isChatKey = k === "c" || k === "C", isReactKey = k === "i" || k === "I";
-        if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " " || isChatKey || isReactKey)) return;
+        const k = e.key, isChatKey = k === "c" || k === "C", isReactKey = k === "i" || k === "I", isFsKey = k === "f" || k === "F";
+        if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " " || isChatKey || isReactKey || isFsKey)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, tag = t && t.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
         if (this.libOpen) return;                           // the library (full-screen overlay) owns the keyboard while it's open
@@ -348,6 +352,12 @@ const CinemaUI = (() => {
           if (!inSocial) return;                            // never touches game.js's "I" = Inventory in Classic Farm mode
           e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
           this.toggleReactPop();
+          return;
+        }
+        if (isFsKey) {
+          if (!watching) return;                            // never touches game.js's "F" = use the hoe, away from the TV
+          e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
+          this.toggleFullscreen();
           return;
         }
         const s = this.getSession(), i = s.info();

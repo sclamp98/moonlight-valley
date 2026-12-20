@@ -217,7 +217,10 @@ var Foosball = (function () {
         requestAnimationFrame(frame);
         var dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
         if (state === "menu") drawMenu();
-        else if (state === "play") { step(game, dt); drawGame(game); }
+        // Moonlight Valley addition: on the GUEST side of a networked match, this device never runs its own
+        // physics (host-authoritative - see cinema/foosball_net.js) - it only draws whatever `game` snapshot
+        // was just written into it from the network, so two independent real-time loops can't drift apart.
+        else if (state === "play") { if (!window.__mvFoosballRenderOnly) step(game, dt); drawGame(game); }
         else if (state === "over") { drawOver(game); }
         else if (state === "paused") { drawGame(game); rect(150, 100, 180, 60, "rgba(10,6,3,.9)"); text("PAUSED", W / 2, 128, 20, "#ffd36b", "center"); text("Esc = resume   Q = menu", W / 2, 148, 9, "#d8c9a6", "center"); }
     }
