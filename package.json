@@ -1,0 +1,27 @@
+{
+  "name": "moonlight-valley",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Moonlight Valley: static game + management backend (API v1) + admin dashboard",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "v1:migrate": "node server/scripts/migrate.js up",
+    "v1:migrate:status": "node server/scripts/migrate.js status",
+    "v1:install-admin": "node server/scripts/install.js",
+    "v1:verify-install": "node server/scripts/verify-install.js",
+    "v1:rotate-admin": "node server/scripts/rotate-admin.js",
+    "v1:serve": "node server/adapters/node.js",
+    "v1:test": "node --test --test-concurrency=1 --test-timeout=300000 tools/test_v1_*.js",
+    "v1:check-scope": "node tools/v1_check_scope.js",
+    "v1:db-role": "node server/scripts/db-roles.js",
+    "v1:backup": "node server/scripts/backup.js",
+    "v1:restore": "node server/scripts/restore.js"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "pg": "^8.23.1"
+  }
+}

@@ -101,82 +101,36 @@ const CinemaUI = (() => {
   #cin-osd { position: fixed; z-index: 44; top: 16%; left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font: 700 18px 'Trebuchet MS', sans-serif; text-shadow: 0 1px 3px #000; pointer-events: none; opacity: 0; transition: opacity .2s; }
   #cin-osd.on { opacity: 1; }
 
-  /* ---- chat panel: a compact, floating card anchored bottom-left. It opens showing only an input + Send
-     (no history) until the first message of the session — sent or received — exists; from then on the
-     message list stays visible for the rest of the session, scrollable up for earlier history. ---- */
-  #cin-chat { position: fixed; z-index: 40; left: 12px; right: auto; top: auto; bottom: 12px; width: 280px; max-width: 86vw;
-    max-height: 56vh; background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
-    border: 2px solid rgba(59,38,22,.5); border-radius: 12px; box-shadow: 0 8px 26px rgba(0,0,0,.3);
-    display: flex; flex-direction: column; color: #2b2010; font: 13px 'Trebuchet MS', sans-serif; box-sizing: border-box; overflow: hidden; }
+  /* ---- chat panel ---- */
+  #cin-chat { position: fixed; z-index: 40; top: 10px; right: 10px; bottom: 10px; width: 300px; max-width: 92vw;
+    background: rgba(20,14,10,.95); border: 2px solid #3b2616; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.6);
+    display: flex; flex-direction: column; color: #fde6b2; font: 13px 'Trebuchet MS', sans-serif; box-sizing: border-box; }
   #cin-chat[hidden] { display: none; }
-  .cin-chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid rgba(59,38,22,.25); flex: 0 0 auto; }
-  .cin-chat-head h3 { margin: 0; font-size: 13px; }
-  #cin-chat-list { flex: 1 1 auto; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; min-height: 0; max-height: 280px; }
-  #cin-chat.compact #cin-chat-list, #cin-chat.compact #cin-chat-status { display: none; }
-  #cin-chat:not(.compact) #cin-chat-list { min-height: 170px; }  /* keeps the emoji popover (it pops up from the form) from reaching over the header when there's only a message or two so far */
-  .cin-chat-empty { color: #5c4a30; font-size: 12px; text-align: center; margin-top: 10px; }
+  .cin-chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 2px solid #3b2616; flex: 0 0 auto; }
+  .cin-chat-head h3 { margin: 0; font-size: 14px; }
+  #cin-chat-list { flex: 1 1 auto; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+  .cin-chat-empty { color: #d9bd8c; font-size: 12px; text-align: center; margin-top: 10px; }
   .cin-msg-row { max-width: 90%; display: flex; flex-direction: column; }
   .cin-msg-row.me { align-self: flex-end; align-items: flex-end; }
   .cin-msg-row.them { align-self: flex-start; align-items: flex-start; }
-  .cin-msg-bubble { display: inline-block; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.85); color: #2b2010; word-break: break-word; white-space: pre-wrap; }
-  .cin-msg-row.me .cin-msg-bubble { background: #f2c94c; }
-  .cin-msg-row.failed .cin-msg-bubble { background: #f3b0a8; }
-  .cin-msg-meta { font-size: 10.5px; color: #5c4a30; margin-top: 2px; padding: 0 2px; }
-  #cin-chat-form { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid rgba(59,38,22,.25); flex: 0 0 auto; position: relative; }
-  #cin-chat-input { flex: 1 1 auto; min-width: 0; font: 13px 'Trebuchet MS', sans-serif; padding: 7px 9px; border-radius: 6px; border: 2px solid rgba(59,38,22,.4); background: rgba(255,255,255,.9); color: #2b2010; box-sizing: border-box; }
+  .cin-msg-bubble { display: inline-block; padding: 6px 10px; border-radius: 10px; background: #3b2616; word-break: break-word; white-space: pre-wrap; }
+  .cin-msg-row.me .cin-msg-bubble { background: #7a5a1e; }
+  .cin-msg-row.failed .cin-msg-bubble { background: #5a2424; }
+  .cin-msg-meta { font-size: 10.5px; color: #d9bd8c; margin-top: 2px; padding: 0 2px; }
+  #cin-chat-form { display: flex; gap: 6px; padding: 8px 10px; border-top: 2px solid #3b2616; flex: 0 0 auto; }
+  #cin-chat-input { flex: 1 1 auto; min-width: 0; font: 13px 'Trebuchet MS', sans-serif; padding: 7px 9px; border-radius: 6px; border: 2px solid #3b2616; background: #fff3d6; color: #3b2616; box-sizing: border-box; }
   #cin-chat-input:disabled { background: #cdbb97; }
-  #cin-chat-emoji, #cin-chat-send { font: bold 13px 'Trebuchet MS', sans-serif; padding: 7px 10px; border-radius: 6px; border: 2px solid #3b2616; background: #f2c94c; color: #3b2616; cursor: pointer; flex: 0 0 auto; }
-  #cin-chat-emoji { background: rgba(255,255,255,.85); }
-  #cin-chat-send:disabled, #cin-chat-emoji:disabled { background: #6b5a4a; color: #a89580; cursor: not-allowed; }
-  #cin-chat-status { padding: 0 10px 8px; font-size: 11.5px; color: #a8372b; flex: 0 0 auto; }
+  #cin-chat-send { font: bold 13px 'Trebuchet MS', sans-serif; padding: 7px 12px; border-radius: 6px; border: 2px solid #3b2616; background: #f2c94c; color: #3b2616; cursor: pointer; }
+  #cin-chat-send:disabled { background: #6b5a4a; color: #a89580; cursor: not-allowed; }
+  #cin-chat-status { padding: 0 10px 8px; font-size: 11.5px; color: #ffb4a8; flex: 0 0 auto; }
   #cin-chat-status:empty { display: none; }
-  #cin-chat-emoji-pop { position: absolute; z-index: 1; left: 0; bottom: calc(100% + 6px); width: 232px; max-width: 76vw; max-height: 160px; overflow-y: auto;
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 6px; background: rgba(255,255,255,.96); border: 2px solid #3b2616; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
-  #cin-chat-emoji-pop[hidden] { display: none; }
-  #cin-chat-emoji-pop button { font-size: 18px; line-height: 1; padding: 5px 0; border: 0; background: transparent; border-radius: 5px; cursor: pointer; }
-  #cin-chat-emoji-pop button:hover { background: rgba(59,38,22,.15); }
   @media (max-width: 640px) {
-    #cin-chat { left: 6px; bottom: 6px; width: min(90vw, 280px); max-height: 60vh; }
+    #cin-chat { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; height: 46vh; }
   }
-
-  /* ---- fullscreen auto-hide: the video control panel (and the reaction button) fade out after 3 s with no
-     mouse movement, and reappear the instant the mouse moves again. Only while actually fullscreen, the panel
-     is open, and never mid-drag on the seek bar — see _armIdle(). ---- */
-  #cin-stage.cin-fs.cin-ctrls-idle #cin-panel { opacity: 0; pointer-events: none; transform: translateY(12px); }
-  #cin-stage.cin-fs #cin-panel { transition: opacity .25s ease, transform .25s ease; }
-  #cin-stage.cin-fs.cin-ctrls-idle #cin-react-btn { opacity: 0; pointer-events: none; }
-
-  /* ---- quick-reaction wheel: a small round button that only shows up while watching with your partner
-     linked; click it to reveal a short row of emoji — pick one to float a reaction you both can see. ---- */
-  #cin-react-btn { position: fixed; top: 136px; left: 12px; z-index: 6; display: none; cursor: pointer; font-size: 16px; line-height: 1; width: 30px; height: 30px; padding: 0;
-    border-radius: 50%; border: 2px solid #3b2616; background: rgba(78,48,25,.88); color: #fde6b2; transition: opacity .25s ease; }
-  #cin-react-btn.show { display: block; } #cin-react-btn:hover { background: #6b4326; }
-  #cin-react-pop { position: fixed; top: 136px; left: 50px; z-index: 6; display: none; gap: 4px; padding: 5px 7px; border-radius: 99px;
-    max-width: min(86vw, 320px); flex-wrap: wrap; border: 2px solid #3b2616; background: rgba(20,14,10,.92); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
-  #cin-react-pop.show { display: flex; }
-  #cin-react-pop button { font-size: 18px; line-height: 1; padding: 3px; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
-  #cin-react-pop button:hover { background: rgba(255,255,255,.18); }
-  #cin-react-pop button.cin-react-edit-btn { font-size: 13px; opacity: .75; }
-  #cin-react-edit { position: fixed; top: 174px; left: 50px; z-index: 6; display: none; flex-direction: column; gap: 6px; padding: 8px 9px; border-radius: 12px;
-    width: min(86vw, 224px); border: 2px solid #3b2616; background: rgba(20,14,10,.96); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
-  #cin-react-edit.show { display: flex; }
-  .cin-react-edit-head { font: bold 11px 'Trebuchet MS', sans-serif; color: #c9b896; text-align: center; }
-  #cin-react-edit-grid { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
-  #cin-react-edit-grid button { font-size: 18px; line-height: 1; padding: 4px; border: 0; background: transparent; cursor: pointer; border-radius: 7px; width: 30px; height: 30px; }
-  #cin-react-edit-grid button:hover { background: rgba(255,255,255,.12); }
-  #cin-react-edit-grid button.picked { background: rgba(242,201,76,.35); }
-  #cin-reacts { position: fixed; z-index: 46; left: 56px; bottom: 90px; width: 1px; height: 1px; pointer-events: none; }
-  .cin-react-pop-up { position: absolute; left: 0; bottom: 0; font-size: 26px; white-space: nowrap; text-align: center; transform: translateX(-50%);
-    animation: cin-react-float 1.6s ease-out forwards; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
-  .cin-react-pop-up span { display: block; font: 700 10px 'Trebuchet MS', sans-serif; color: #fde6b2; text-shadow: 0 1px 3px #000; margin-top: 2px; }
-  @keyframes cin-react-float { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -10px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(1); } }
   `;
   document.head.appendChild(css);
 
   const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
-  // a plain, typed-into-the-message-box picker — separate from the REACTIONS wheel below, which floats a
-  // one-off reaction on screen instead of inserting text.
-  const CHAT_EMOJI = ["😀", "😂", "😍", "😘", "😅", "😊", "🙂", "😉", "😢", "😭", "😡", "😮", "👍", "👎", "👏", "🙏", "🎉", "❤️", "🔥", "⭐", "😴", "🤔", "😎", "🥳", "💀", "👀", "✅", "❌", "💤", "🤷"];
 
   class UI {
     constructor({ getSession, getLink, onClosed, where }) {
@@ -224,12 +178,8 @@ const CinemaUI = (() => {
         <div class="cin-chat-head"><h3 id="cin-chat-title">Chat</h3><button id="cin-chat-x" class="alt" title="Close chat" aria-label="Close chat">✕</button></div>
         <div id="cin-chat-list" aria-live="polite"></div>
         <div id="cin-chat-status"></div>
-        <form id="cin-chat-form"><input id="cin-chat-input" type="text" placeholder="Message your partner…" autocomplete="off" maxlength="500" aria-label="Chat message">
-          <button id="cin-chat-emoji" type="button" class="alt" title="Emoji" aria-label="Insert emoji">🙂</button>
-          <div id="cin-chat-emoji-pop" hidden role="menu" aria-label="Choose an emoji"></div>
-          <button id="cin-chat-send" type="submit">Send</button></form>
+        <form id="cin-chat-form"><input id="cin-chat-input" type="text" placeholder="Message your partner…" autocomplete="off" maxlength="500" aria-label="Chat message"><button id="cin-chat-send" type="submit">Send</button></form>
       </div>`);
-      for (const e of CHAT_EMOJI) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; $(this.chat, "#cin-chat-emoji-pop").appendChild(b); }
       // shown only while fullscreen AND the panel/chat are closed — the one way back once close() has hidden
       // the panel (and with it the regular ⛶ button) but deliberately left fullscreen running.
       this.fsExit = el(`<button id="cin-fs-exit" title="Exit fullscreen" aria-label="Exit fullscreen" hidden>⛶ Exit fullscreen</button>`);
@@ -243,47 +193,21 @@ const CinemaUI = (() => {
       // appear outside of fullscreen (the wrapper has no layout effect of its own).
       this.stage = el(`<div id="cin-stage"></div>`);
       this.fab = el(`<button id="chat-fab" title="Chat with your partner" aria-label="Open chat">💬 Chat<span class="badge" hidden>0</span></button>`);
-      // the quick-reaction wheel: a round toggle button plus a popover row of up to 6 emoji, built from
-      // whichever emoji the player has picked for their OWN wheel (loadMyReacts(), persisted per-device in
-      // localStorage; defaults to CinemaCore.REACTIONS). The receive side (CinemaCore.validateReact) accepts
-      // anything in the larger CinemaCore.REACTIONS_ALL, never just the sender's own current wheel, since the
-      // two players can have customized different sets.
-      this.reactBtn = el(`<button id="cin-react-btn" title="Quick reaction" aria-label="Quick reaction">🙂</button>`);
-      this.reactPop = el(`<div id="cin-react-pop" role="menu" aria-label="Send a reaction"></div>`);
-      this.reactEdit = el(`<div id="cin-react-edit" role="menu" aria-label="Customize your reaction wheel" hidden>
-        <div class="cin-react-edit-head">Pick up to 6</div>
-        <div id="cin-react-edit-grid"></div>
-      </div>`);
-      this._myReacts = this._loadMyReacts();
-      this._renderReactPop();
-      for (const e of C.REACTIONS_ALL) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.title = e; b.addEventListener("click", () => this._toggleMyReact(e)); this.reactEdit.querySelector("#cin-react-edit-grid").appendChild(b); }
-      this.reacts = el(`<div id="cin-reacts" aria-hidden="true"></div>`);
       this.toasts = el(`<div id="cin-toasts" aria-live="polite"></div>`);
       this.osd = el(`<div id="cin-osd" aria-live="polite"></div>`);
-      this.stage.append(this.screen, this.panel, this.chat, this.fsExit, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reactEdit, this.reacts, this.toasts, this.osd);
+      this.stage.append(this.screen, this.panel, this.chat, this.fsExit, this.coop, this.btn, this.fab, this.toasts, this.osd);
       document.body.append(this.stage);
       this.fsExit.addEventListener("click", () => this._exitFullscreen());
       for (const r of [1, 0.5, 0.75, 1.25, 1.5, 2].sort((a, b) => a - b)) { const o = document.createElement("option"); o.value = r; o.textContent = r + "x"; if (r === 1) o.selected = true; $(this.panel, "#cin-rate").appendChild(o); }
 
       this._unread = 0; this.chatOpen = false; this.chatMsgs = []; this._fsHandler = () => this._onFsChange();
-      this._chatEmojiOpen = false; this._reactOpen = false;
       for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, this._fsHandler);
 
       this._wire();
-      this._syncChatCompact();
     }
 
     _wire() {
       const p = this.panel, q = (s) => $(p, s), S = () => this.getSession();
-      // A small popover (the chat emoji picker, or the reaction wheel) is topmost while open: Escape closes
-      // just that, and nothing else, before anything below ever sees the key. Registered first so it runs
-      // before _kd/_ks below (same node, same capture phase: listeners run in attachment order).
-      this._kdPop = (e) => {
-        if (e.key !== "Escape") return;
-        if (this._chatEmojiOpen) { e.preventDefault(); e.stopPropagation(); this._closeChatEmojiPop(); return; }
-        if (this._reactOpen) { e.preventDefault(); e.stopPropagation(); this._closeReactPop(); return; }
-      };
-      window.addEventListener("keydown", this._kdPop, true);
       // keys: while a panel is open nothing reaches the game (movement, hotbar, I / C / T / M …). Esc closes.
       // Escape is special-cased and fully swallowed right here, in the capture phase at window — it never
       // needs to reach anything inside a panel. Every OTHER key is deliberately left alone at this point: this
@@ -321,39 +245,14 @@ const CinemaUI = (() => {
       window.addEventListener("keydown", this._kd, true);
       // Watching shortcuts: ← → seek 5 s (Shift: 15 s), ↑ ↓ volume, Space play / pause. Only while a video is joined AND you are
       // clearly watching it (panel open, fullscreen, or sitting on the sofa), never while typing, so walking around is unaffected.
-      // "C" shares the same listener: while watching, it opens/closes chat instead of reaching game.js's own
-      // "C" (Cooking) hotkey at all — stopImmediatePropagation here is what keeps that keypress from ever
-      // reaching the game's window-level input tracker, exactly like the arrow keys already do below. Away
-      // from the TV, this branch simply does nothing and "C" opens Cooking as it always has.
-      // In the Social Hub (Social.active — the map-free, farm-free hangout mode), "C" and "I" work this same
-      // way from ANYWHERE in the house, not just while watching: Social Hub has no cooking or inventory to
-      // collide with, so "C" is always instant chat and "I" is always the reaction wheel there. In Classic
-      // Farm mode neither key is touched here at all outside the existing "watching" cases above, so game.js's
-      // own Cooking ("C") and Inventory ("I") hotkeys keep working exactly as they always have.
       this._ks = (e) => {
-        const k = e.key, isChatKey = k === "c" || k === "C", isReactKey = k === "i" || k === "I";
-        if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " " || isChatKey || isReactKey)) return;
+        const k = e.key; if (!(k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === " ")) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, tag = t && t.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+        const s = this.getSession(), i = s.info(), g = window.game;
         if (this.libOpen) return;                           // the library (full-screen overlay) owns the keyboard while it's open
-        const g = window.game, inSocial = typeof Social !== "undefined" && Social.active;
-        const watching = this.cinOpen || this._fsOn || (g && g.sitting) || inSocial;
-        if (isChatKey) {
-          if (!watching) return;
-          e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
-          this.toggleChat();
-          return;
-        }
-        if (isReactKey) {
-          if (!inSocial) return;                            // never touches game.js's "I" = Inventory in Classic Farm mode
-          e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
-          this.toggleReactPop();
-          return;
-        }
-        const s = this.getSession(), i = s.info();
-        if (!(i.active && i.joined && watching)) return;
+        if (!(i.active && i.joined && (this.cinOpen || this._fsOn || (g && g.sitting)))) return;
         e.preventDefault(); e.stopImmediatePropagation(); if (tag === "BUTTON") t.blur();
-        this._armIdle();
         if (k === " ") { if (e.repeat) return; const playing = i.state && i.state.playback === "playing"; const r = playing ? s.pause() : s.play(); if (!r || r.ok !== false) this._showOsd(playing ? "⏸ Paused" : "▶ Playing"); }
         else if (k === "ArrowUp" || k === "ArrowDown") { const v = Math.max(0, Math.min(100, Math.round(i.volume) + (k === "ArrowUp" ? 5 : -5))); s.setVolume(v); this._showOsd((v === 0 ? "🔇 " : "🔊 ") + v + "%"); }
         else {
@@ -369,20 +268,6 @@ const CinemaUI = (() => {
         n.addEventListener("mousedown", (e) => e.stopPropagation());
         n.addEventListener("keydown", (e) => e.stopPropagation());
       }
-      // fullscreen auto-hide: any activity over the stage re-arms the 3 s idle timer (see _armIdle).
-      this._mm = () => this._armIdle();
-      for (const ev of ["mousemove", "pointermove", "touchstart"]) this.stage.addEventListener(ev, this._mm, { passive: true });
-      // closing the chat-emoji / reaction popovers on a genuine outside click (anywhere not inside them)
-      this._outsideClick = (e) => {
-        if (this._chatEmojiOpen && !this.chat.contains(e.target)) this._closeChatEmojiPop();
-        if (this._reactOpen && !this.reactBtn.contains(e.target) && !this.reactPop.contains(e.target) && !this.reactEdit.contains(e.target)) this._closeReactPop();
-      };
-      document.addEventListener("mousedown", this._outsideClick);
-      // …and on a click elsewhere INSIDE the chat box (e.g. the input) — caught here, in capture phase on
-      // the chat container itself, before the chat's own bubble-phase stopPropagation (above) can hide it
-      // from a document-level listener.
-      this._chatInsideClick = (e) => { if (this._chatEmojiOpen && !e.target.closest("#cin-chat-emoji") && !e.target.closest("#cin-chat-emoji-pop")) this._closeChatEmojiPop(); };
-      this.chat.addEventListener("mousedown", this._chatInsideClick, true);
 
       const sayErr = (r) => { if (r && !r.ok) this.setMsg(r.error, "err"); };
       q("#cin-load").addEventListener("click", async () => {
@@ -397,7 +282,7 @@ const CinemaUI = (() => {
       q("#cin-play").addEventListener("click", () => { sayErr(S().play()); this.refresh(); });
       q("#cin-pause").addEventListener("click", () => { sayErr(S().pause()); this.refresh(); });
       const seek = q("#cin-seek");
-      seek.addEventListener("pointerdown", () => { this.dragging = true; this._armIdle(); });
+      seek.addEventListener("pointerdown", () => { this.dragging = true; });
       seek.addEventListener("input", () => { const d = S().info().duration; if (d) $(p, "#cin-cur").textContent = C.fmtTime((seek.value / 1000) * d); });
       // Native `change` fires synchronously on mouseup/keyup and must be the thing that actually seeks — it's
       // the only event that also handles keyboard arrow-key seeking (which never fires pointerdown, so it must
@@ -413,7 +298,7 @@ const CinemaUI = (() => {
         if (d) { sayErr(S().seek((seek.value / 1000) * d)); this._seekSettleUntil = performance.now() + 500; }
         this.refresh();
       });
-      this._pu = () => { if (this.dragging) setTimeout(() => { if (this.dragging) { this.dragging = false; this.refresh(); this._armIdle(); } }, 0); };
+      this._pu = () => { if (this.dragging) setTimeout(() => { if (this.dragging) { this.dragging = false; this.refresh(); } }, 0); };
       window.addEventListener("pointerup", this._pu);
       window.addEventListener("pointercancel", this._pu);
       q("#cin-vol").addEventListener("input", (e) => S().setVolume(+e.target.value));
@@ -444,20 +329,10 @@ const CinemaUI = (() => {
       q("#cin-chat-btn").addEventListener("click", () => this.toggleChat());
       this.fab.addEventListener("click", () => { this.toggleChat(); });
       for (const n of [this.fab, this.toasts]) { n.addEventListener("mousedown", (e) => e.stopPropagation()); n.addEventListener("keydown", (e) => e.stopPropagation()); }
-      this.reactBtn.addEventListener("click", () => this.toggleReactPop());
-      for (const n of [this.reactBtn, this.reactPop, this.reactEdit]) { n.addEventListener("mousedown", (e) => e.stopPropagation()); n.addEventListener("keydown", (e) => e.stopPropagation()); }
 
       // chat panel
       const ch = this.chat, chq = (s) => $(ch, s);
       chq("#cin-chat-x").addEventListener("click", () => this.closeChat());
-      chq("#cin-chat-emoji").addEventListener("click", () => this.toggleChatEmojiPop());
-      chq("#cin-chat-emoji-pop").addEventListener("click", (e) => {
-        const b = e.target.closest("button"); if (!b) return;
-        const input = chq("#cin-chat-input"), v = input.value;
-        const start = input.selectionStart == null ? v.length : input.selectionStart, end = input.selectionEnd == null ? v.length : input.selectionEnd;
-        input.value = v.slice(0, start) + b.textContent + v.slice(end);
-        const pos = start + b.textContent.length; input.focus(); input.setSelectionRange(pos, pos);
-      });
       chq("#cin-chat-form").addEventListener("submit", (e) => { e.preventDefault(); this.sendChat(); });
       // Explicit Enter handling, not reliance on native implicit form-submission-on-Enter: the window-level
       // capture listener above (which every key must go through while the panel is open, so the game never
@@ -509,8 +384,8 @@ const CinemaUI = (() => {
       this.cinOpen = true; this.coopOpen = false; this.coop.hidden = true; this.panel.hidden = false; this.uiMsg = null;
       this.screen.classList.add("theater"); this.screen.removeAttribute("style");
       const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); }
-      this.refresh(true); this._refreshChatStatus(); this._syncFsExitChip(); this._syncReactBtn(); this._armIdle();
-      clearInterval(this._timer); this._timer = setInterval(() => { this.refresh(); this._refreshChatStatus(); this._syncReactBtn(); }, 250);
+      this.refresh(true); this._refreshChatStatus(); this._syncFsExitChip();
+      clearInterval(this._timer); this._timer = setInterval(() => { this.refresh(); this._refreshChatStatus(); }, 250);
       const info = this.getSession().info();
       setTimeout(() => { const t = $(this.panel, "#cin-url"); t.focus(); }, 0);
     }
@@ -524,7 +399,7 @@ const CinemaUI = (() => {
       if (!stayFs) this.screen.classList.remove("theater");
       if (document.activeElement && this.panel.contains(document.activeElement)) document.activeElement.blur();
       const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); }
-      this._syncFsExitChip(); this._syncReactBtn(); this._armIdle();
+      this._syncFsExitChip();
       this.onClosed();
     }
     openCoop() { if (this.coopOpen) return; if (this.cinOpen) this.close(); this.coopOpen = true; this.coop.hidden = false; this.refreshCoop(); const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); } this._ct = setInterval(() => this.refreshCoop(), 500); }
@@ -555,19 +430,8 @@ const CinemaUI = (() => {
       // been closed: the screen was only staying theater-sized to fill the fullscreen view, so drop that now
       // and let it go back to sitting on the in-room TV.
       if (!on && !this.cinOpen) this.screen.classList.remove("theater");
-      this._syncFsExitChip(); this._syncReactBtn(); this._armIdle();
+      this._syncFsExitChip();
       if (this.cinOpen) this.refresh();
-    }
-
-    /* ---------- fullscreen control auto-hide: hide #cin-panel (and the reaction button) after 3 s with no
-       mouse movement while fullscreen + the panel is open; any movement (or activity like dragging the seek
-       bar, or a watching-shortcut keypress) cancels and restarts the countdown. Never fires mid-drag. ---------- */
-    _armIdle() {
-      clearTimeout(this._idleT);
-      this.stage.classList.remove("cin-ctrls-idle");
-      if (this._fsOn && this.cinOpen && !this.dragging) {
-        this._idleT = setTimeout(() => { if (this._fsOn && this.cinOpen && !this.dragging) this.stage.classList.add("cin-ctrls-idle"); }, 3000);
-      }
     }
     // A fullscreen "⛶ Exit fullscreen" chip, shown only when fullscreen is on AND the panel/chat are closed —
     // i.e. exactly the state where there would otherwise be no visible way back (close() keeps fullscreen on
@@ -584,7 +448,7 @@ const CinemaUI = (() => {
     toggleChat() { this.chatOpen ? this.closeChat() : this.openChat(); }
     openChat() {
       if (this.chatOpen) return;
-      this.chatOpen = true; this.chat.hidden = false; this._unread = 0; this._updateFab(); this.toasts.textContent = ""; this._syncChatCompact();
+      this.chatOpen = true; this.chat.hidden = false; this._unread = 0; this._updateFab(); this.toasts.textContent = "";
       const g = window.game; if (g && g.input) { g.input.down.clear(); g.input.pressed.clear(); }
       const q = (s) => $(this.chat, s); q("#cin-chat-list").scrollTop = q("#cin-chat-list").scrollHeight;
       setTimeout(() => q("#cin-chat-input").focus(), 0);
@@ -592,16 +456,9 @@ const CinemaUI = (() => {
     }
     closeChat() {
       if (!this.chatOpen) return;
-      this.chatOpen = false; this.chat.hidden = true; this._updateFab(); this._closeChatEmojiPop();
+      this.chatOpen = false; this.chat.hidden = true; this._updateFab();
       if (document.activeElement && this.chat.contains(document.activeElement)) document.activeElement.blur();
     }
-    // Compact vs. expanded: the chat starts (and stays) compact — input + Send only, no visible history —
-    // until chatMsgs holds at least one message (sent or received); from then on it stays expanded for the
-    // rest of the session, even across closing and reopening the panel.
-    _syncChatCompact() { this.chat.classList.toggle("compact", this.chatMsgs.length === 0); }
-    _openChatEmojiPop() { this._chatEmojiOpen = true; $(this.chat, "#cin-chat-emoji-pop").hidden = false; }
-    _closeChatEmojiPop() { this._chatEmojiOpen = false; const p = $(this.chat, "#cin-chat-emoji-pop"); if (p) p.hidden = true; }
-    toggleChatEmojiPop() { this._chatEmojiOpen ? this._closeChatEmojiPop() : this._openChatEmojiPop(); }
     _refreshChatStatus() {
       if (!this.chat || this.chat.hidden) return;
       const L = this.getLink(), q = (s) => $(this.chat, s), open = !!(L && L.open);
@@ -629,7 +486,6 @@ const CinemaUI = (() => {
       const meta = document.createElement("div"); meta.className = "cin-msg-meta"; meta.textContent = `${mine ? "You" : (name || "Partner")} · ${this._fmtClock(ts)}${failed ? " · not delivered" : ""}`;
       row.append(bubble, meta); list.appendChild(row);
       this.chatMsgs.push({ mine, name, text, ts, failed }); if (this.chatMsgs.length > 300) { this.chatMsgs.shift(); if (list.firstChild) list.firstChild.remove(); }
-      this._syncChatCompact();
       list.scrollTop = list.scrollHeight;
       if (!mine && !this.chatOpen) { this._unread++; this._updateFab(); this._toast(name || "Partner", text); }
     }
@@ -646,69 +502,6 @@ const CinemaUI = (() => {
       const L = this.getLink(), linked = !!L && (L.state === "open" || L.state === "reconnecting"), badge = $(this.fab, ".badge");
       this.fab.classList.toggle("show", linked || this.chatOpen);
       badge.hidden = !this._unread; badge.textContent = this._unread > 9 ? "9+" : String(this._unread);
-    }
-
-    /* ---------- quick reactions ---------- */
-    _openReactPop() { this._reactOpen = true; this.reactPop.classList.add("show"); }
-    _closeReactPop() { this._reactOpen = false; this.reactPop.classList.remove("show"); this._closeReactEdit(); }
-    toggleReactPop() { this._reactOpen ? this._closeReactPop() : this._openReactPop(); }
-    // only shown while watching (panel open, fullscreen, or sitting on the cinema sofa — the exact same
-    // "watching" test the "C" chat shortcut and the arrow/space seek shortcuts use), OR anywhere in the
-    // Social Hub (Social.active), AND linked to a partner; in fullscreen it's also subject to the idle-hide above.
-    _syncReactBtn() {
-      const L = this.getLink(), linked = !!L && (L.state === "open" || L.state === "reconnecting"), g = window.game;
-      const inSocial = typeof Social !== "undefined" && Social.active;
-      const show = linked && !this.libOpen && (this.cinOpen || this._fsOn || (g && g.sitting) || inSocial);
-      this.reactBtn.classList.toggle("show", show);
-      if (!show) this._closeReactPop();
-    }
-
-    /* ---------- customizing the reaction wheel: which (up to 6) of CinemaCore.REACTIONS_ALL show as buttons
-       in reactPop. Purely a per-device display preference (stored in localStorage, best-effort — it never
-       stops the wheel from working if storage is unavailable, it just won't persist across reloads) and has
-       no effect on validateReact, which always accepts the full REACTIONS_ALL set from either side. ---------- */
-    _loadMyReacts() {
-      try {
-        const raw = JSON.parse(localStorage.getItem("mv_my_reacts") || "null");
-        if (Array.isArray(raw)) { const cleaned = raw.filter((e) => typeof e === "string" && C.REACTIONS_ALL.includes(e)).slice(0, 6); if (cleaned.length) return cleaned; }
-      } catch (e) { /* storage unavailable or corrupt — fall through to the default wheel */ }
-      return C.REACTIONS.slice();
-    }
-    _saveMyReacts() { try { localStorage.setItem("mv_my_reacts", JSON.stringify(this._myReacts)); } catch (e) { /* best-effort only */ } }
-    _renderReactPop() {
-      this.reactPop.textContent = "";
-      for (const e of this._myReacts) { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.title = "Send " + e; b.addEventListener("click", () => this.sendReaction(e)); this.reactPop.appendChild(b); }
-      const edit = document.createElement("button"); edit.type = "button"; edit.className = "cin-react-edit-btn"; edit.textContent = "✏️"; edit.title = "Customize your reactions"; edit.addEventListener("click", () => this._toggleReactEdit());
-      this.reactPop.appendChild(edit);
-    }
-    _openReactEdit() { this._reactEditOpen = true; this.reactEdit.classList.add("show"); this._syncReactEditGrid(); }
-    _closeReactEdit() { this._reactEditOpen = false; this.reactEdit.classList.remove("show"); }
-    _toggleReactEdit() { this._reactEditOpen ? this._closeReactEdit() : this._openReactEdit(); }
-    _syncReactEditGrid() {
-      const btns = this.reactEdit.querySelectorAll("#cin-react-edit-grid button");
-      for (const b of btns) b.classList.toggle("picked", this._myReacts.includes(b.textContent));
-    }
-    // tapping an emoji in the customize grid: removes it if it's already on your wheel (keeping at least 1),
-    // adds it if you have fewer than 6 picked, otherwise does nothing (the grid itself shows which 6 are full).
-    _toggleMyReact(e) {
-      const i = this._myReacts.indexOf(e);
-      if (i >= 0) { if (this._myReacts.length <= 1) return; this._myReacts.splice(i, 1); }
-      else { if (this._myReacts.length >= 6) return; this._myReacts.push(e); }
-      this._saveMyReacts(); this._renderReactPop(); this._syncReactEditGrid();
-    }
-    sendReaction(e) {
-      this._closeReactPop();
-      const L = this.getLink(); if (L && L.send) L.send("react", { e, ts: Date.now() });
-      this.showReaction(e, true);
-    }
-    // a one-off emoji that floats up and fades near the chat/reaction corner — shown for a reaction you
-    // sent (mine) or one your partner sent (onReact, in cinema/room.js).
-    showReaction(e, mine) {
-      const d = document.createElement("div"); d.className = "cin-react-pop-up"; d.textContent = e;
-      d.style.left = Math.round(Math.random() * 24 - 12) + "px";          // a little horizontal jitter so a quick burst doesn't stack exactly
-      const L = this.getLink(), label = document.createElement("span"); label.textContent = mine ? "You" : ((L && L.peer && L.peer.name) || "Partner");
-      d.appendChild(label); this.reacts.appendChild(d);
-      setTimeout(() => d.remove(), 1700);
     }
 
     /* ---------- the video on the TV ---------- */
@@ -790,19 +583,16 @@ const CinemaUI = (() => {
     }
     refreshBadge() {
       const L = this.getLink(), st = L.state, b = this.btn, lbl = $(b, ".lbl");
-      if (this.fab) { this._updateFab(); this._refreshChatStatus(); this._syncReactBtn(); }
+      if (this.fab) { this._updateFab(); this._refreshChatStatus(); }
       b.className = st === "open" ? "on" : st === "reconnecting" ? "warn" : st === "failed" ? "off" : "";
       const w = this.where();
       lbl.textContent = st === "open" || st === "reconnecting" ? `${L.peer ? L.peer.name : "Partner"}${w ? " · " + w : ""}${st === "reconnecting" ? " (reconnecting)" : ""}` : st === "failed" ? "Co-op: disconnected" : "Co-op";
     }
     destroy() {
-      window.removeEventListener("keydown", this._kd, true); window.removeEventListener("keydown", this._ks, true); window.removeEventListener("keydown", this._kdPop, true);
-      clearTimeout(this._osdT); clearTimeout(this._idleT); window.removeEventListener("pointerup", this._pu); window.removeEventListener("pointercancel", this._pu);
-      for (const ev of ["mousemove", "pointermove", "touchstart"]) this.stage.removeEventListener(ev, this._mm);
-      document.removeEventListener("mousedown", this._outsideClick); this.chat.removeEventListener("mousedown", this._chatInsideClick, true);
+      window.removeEventListener("keydown", this._kd, true); window.removeEventListener("keydown", this._ks, true); clearTimeout(this._osdT); window.removeEventListener("pointerup", this._pu); window.removeEventListener("pointercancel", this._pu);
       for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.removeEventListener(ev, this._fsHandler);
       clearInterval(this._timer); clearInterval(this._ct);
-      for (const n of [this.stage, this.coop, this.btn, this.fab, this.reactBtn, this.reactPop, this.reactEdit, this.reacts, this.toasts, this.osd]) n.remove();
+      for (const n of [this.stage, this.coop, this.btn, this.fab, this.toasts, this.osd]) n.remove();
     }
   }
   return { UI };

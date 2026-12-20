@@ -68,7 +68,7 @@ const CinemaAdminLibrary = (() => {
 
     /* ---------- reading ---------- */
     async refresh() {
-      let r; try { r = await api("library-list", {}); } catch (e) { this.notify(e.message); return false; }
+      let r; try { r = ((typeof CinemaLibraryV1 !== "undefined") && await CinemaLibraryV1.fetchIfEnabled()) || await api("library-list", {}); } catch (e) { this.notify(e.message); return false; }   // v1 bridge: dormant unless CINEMA_CONFIG.v1Library AND the server flag are on
       this.configured = r.configured !== false; this.movies = Array.isArray(r.movies) ? r.movies : [];
       this.categories = Array.isArray(r.categories) ? r.categories : []; this.version = r.version || 0; this.loaded = true;
       this._cache(); this._changed(); return true;

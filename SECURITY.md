@@ -1,6 +1,6 @@
 # Moonlight Valley — security notes
 
-Scope audited: the whole repo (static game, `api/*` serverless functions, service worker, save import, cinema/co-op code). There is **no database, no user accounts, no payments, no uploads and no admin panel**, so SQL injection, auth/RBAC, payment and upload issues do not apply. The server makes **no outbound requests** (no SSRF surface).
+Scope audited: the whole repo (static game, `api/*` serverless functions, service worker, save import, cinema/co-op code). The legacy game surface has **no database, user accounts, payments or uploads** (its only admin is the in-game library admin). As of Phase 0 a separate **v1 backend** (`server/`, `api/v1.js`) adds a PostgreSQL database and a server-side-session admin API; see the "v1 backend" section below. SQL-injection, auth and CSRF issues apply to that part only. The server makes **no outbound requests** (no SSRF surface).
 
 ## Findings and fixes
 
@@ -43,3 +43,15 @@ never a claimed field (`cinema/library.js`).
 - **Neo Geo iframe** uses `sandbox="allow-scripts allow-same-origin"` and loads a third-party CDN (EmulatorJS); a compromised CDN could run script on the game origin. Not changed because it can't be tested here; self-hosting the emulator would remove this.
 - **Ably SDK 1.2.50** (2022) is old; update and re-test co-op.
 - The CSP allowances for YouTube, EmulatorJS, Google sign-in and Ably were written from the code and are **untested against the real services** (no network here). Check the console after deploy.
+
+
+## v1 backend (administrator controls; the full v1 review is in `docs/SECURITY-REVIEW.md`)
+
+The bullets below were written for the Phase 0 foundation and cover the administrator path. Player accounts, premium access, uploads, ads, backups and the dashboard are covered in `docs/SECURITY-REVIEW.md`.
+
+- **Single admin**, enforced in the database (unique index, installation singleton, delete/truncate triggers) and fail-closed at runtime (503 `not_installed` unless exactly one admin and a matching installation record exist).
+- **Sessions** are server-side; only a SHA-256 of the token is stored. Cookie `__Host-mv_admin_sid`: HttpOnly, Secure, SameSite=Strict, Path=/. Idle and absolute expiry, session cap, revocation.
+- **CSRF**: per-session token in `X-CSRF-Token` on every state-changing admin call, plus same-origin (Origin/Sec-Fetch-Site) checks and JSON-only bodies. No CORS headers are ever sent.
+- **Passwords**: argon2id (legacy scrypt hashes are accepted and upgraded on first login). Login is rate limited per IP and per account with timed lockout; failures are indistinguishable.
+- **SQL**: parameterised queries only. **Errors**: generic bodies with a request id; details only in server logs. **Audit log**: append-only (DB trigger); IPs stored only as keyed hashes; sensitive keys redacted.
+- Secrets live only in host environment variables (see `.env.example`, `docs/ENV.md`). Report issues privately to the repository owner.

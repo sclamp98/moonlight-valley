@@ -39,14 +39,12 @@ const LittleJSArcade = (() => {
     if (el) return el;
     const st = document.createElement("style"); st.id = "ljsx-css"; st.textContent = CSS; document.head.appendChild(st);
     const root = mk(`<div id="ljsx" role="dialog" aria-modal="true" aria-label="LittleJS Arcade" hidden>
-      <div class="card"><header><b>🕹️ LittleJS Arcade</b><span class="sub">50+ games - pick one inside</span><button id="ljsx-bg" title="Networked board games">🎲 Board Games</button><button id="ljsx-vs" title="Head-to-head score battle">⚔️ Versus</button><button id="ljsx-x" title="Back to the Gaming Room (Esc)">✕ Exit</button></header>
+      <div class="card"><header><b>🕹️ LittleJS Arcade</b><span class="sub">50+ games - pick one inside</span><button id="ljsx-x" title="Back to the Gaming Room (Esc)">✕ Exit</button></header>
         <div class="screen" id="ljsx-screen"><div class="boot" id="ljsx-boot">Loading the arcade…</div></div></div></div>`);
     const host = (window.Cinema && Cinema.ui && Cinema.ui.stage) || document.body;
     host.appendChild(root);
-    el = { root, screen: $(root, "#ljsx-screen"), boot: $(root, "#ljsx-boot"), x: $(root, "#ljsx-x"), vs: $(root, "#ljsx-vs"), bg: $(root, "#ljsx-bg") };
+    el = { root, screen: $(root, "#ljsx-screen"), boot: $(root, "#ljsx-boot"), x: $(root, "#ljsx-x") };
     el.x.addEventListener("click", close);
-    el.vs.addEventListener("click", () => LittleJSVersus.open());
-    el.bg.addEventListener("click", () => BoardGames.open());
     for (const ev of ["mousedown", "wheel", "keyup"]) root.addEventListener(ev, (e) => e.stopPropagation());
     return el;
   }
@@ -69,8 +67,6 @@ const LittleJSArcade = (() => {
   }
   function close() {
     if (!open) return; open = false; if (el) { el.root.hidden = true; }
-    if (LittleJSVersus.isOpen) LittleJSVersus.close();   // never leave a Versus booth orphaned behind a closed cabinet
-    if (BoardGames.isOpen) BoardGames.close();
     document.body.classList.remove("ljsx-open");
     // thrown away on every exit, same as the Neo Geo cabinet's emulator - a fresh iframe next visit, nothing
     // left running in the background, and no risk of it ever reaching back into our own game's code.
@@ -88,7 +84,7 @@ const LittleJSArcade = (() => {
     return upd.call(this, dt);
   };
   const pd = Gm.passDoor; Gm.passDoor = function (dir) { if (open) close(); return pd.call(this, dir); };
-  if (CinemaUI && CinemaUI.UI) { const um = Object.getOwnPropertyDescriptor(CinemaUI.UI.prototype, "modal"); Object.defineProperty(CinemaUI.UI.prototype, "modal", { get() { return um.get.call(this) || open; }, configurable: true }); }
+  if (window.CinemaUI && CinemaUI.UI) { const um = Object.getOwnPropertyDescriptor(CinemaUI.UI.prototype, "modal"); Object.defineProperty(CinemaUI.UI.prototype, "modal", { get() { return um.get.call(this) || open; }, configurable: true }); }
 
   return { open: openMachine, close, get isOpen() { return open; }, cfg, _state: () => ({ open, ready }) };
 })();
