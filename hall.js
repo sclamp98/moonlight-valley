@@ -381,7 +381,9 @@ const HallKit = (() => {
       case "gaming": game.enterGaming(); return;
       case "mainhall": game.leaveGaming(); return;
       case "arcade2": if (typeof NeoGeo !== "undefined") NeoGeo.open(game); return;                  // cinema/neogeo.js: Neo Geo game picker + emulator hand-off
-      case "arcade1": if (typeof LittleJSArcade !== "undefined") LittleJSArcade.open(game); return;  // cinema/littlejs_arcade.js: the LittleJS Arcade (50+ games)
+      case "arcade1": if (typeof ArcadeShell !== "undefined") ArcadeShell.open(game); else if (typeof LittleJSArcade !== "undefined") LittleJSArcade.open(game); else if (typeof Arcade !== "undefined") Arcade.open(game); return;   // arcade/arcade_screen.js (cabinet screen with the LittleJS Arcade inside); falls back to cinema/littlejs_arcade.js, then cinema/arcade.js
+      case "foosball": if (typeof MiniGames !== "undefined") MiniGames.open(game, "foosball"); else say(spot.say || "Cosy."); return;   // minigames/foosball: full-screen pixel foosball
+      case "pool": if (typeof MiniGames !== "undefined") MiniGames.open(game, "pool"); else say(spot.say || "Cosy."); return;   // minigames/pool: full-screen 8-ball
       case "sit": game.sitHall(spot.slot); return;
       case "treadmill": if (game.inside.treadmill) game.inside.treadmill.mount(game); return;
       case "piano": if (typeof Piano !== "undefined") Piano.open(game, spot); else say(spot.say || "Cosy."); return;   // cinema/piano.js: sit + a two-octave keyboard
